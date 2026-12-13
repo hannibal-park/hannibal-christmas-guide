@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="fr" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#102544">
+<title>Hannibal Christmas Market – Digital Guide</title>
+<meta name="description" content="Hannibal Christmas Market, 24–27 décembre 2026 à Hannibal Park Sousse : plan, exposants, programme et infos pratiques. One Scan. Everything You Need.">
+<link rel="icon" href="assets/logo-hannibal-park.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="topbar">
+  <button id="btnBack" class="back invisible" type="button" onclick="location.hash='#/'">← Accueil</button>
+  <div class="spacer"></div>
+  <button id="btnRefresh" class="icon-btn" type="button" aria-label="Actualiser" title="Actualiser">⟳</button>
+  <div class="lang" role="group" aria-label="Langue / اللغة">
+    <button id="btnFr" type="button" class="on" aria-pressed="true">FR</button>
+    <button id="btnAr" type="button" aria-pressed="false">العربية</button>
+  </div>
+</header>
+
+<main id="view" tabindex="-1">
+  <noscript><p style="padding:20px">Veuillez activer JavaScript pour utiliser le guide. / يرجى تفعيل جافاسكريبت لاستخدام الدليل.</p></noscript>
+</main>
+
+<footer id="footer" class="footer"></footer>
+<div id="modal" class="modal hidden" role="dialog" aria-modal="true"></div>
+
+<script src="js/config.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
