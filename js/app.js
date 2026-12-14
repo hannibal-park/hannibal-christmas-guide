@@ -9,7 +9,7 @@
   var S = {
     lang: 'fr', route: 'home', param: '',
     data: {}, err: {}, loading: false, loaded: false, updatedAt: null,
-    day: null, q: '', cat: 'all', zoom: 100
+    day: null, q: '', cat: 'all', sel: null, mapCat: 'all', mapQ: '', view: { k: 1, x: 0, y: 0 }, focusPending: false, justPanned: false
   };
   try { var saved = localStorage.getItem('hcm_lang'); if (saved === 'fr' || saved === 'ar') S.lang = saved; } catch (e) {}
 
@@ -211,16 +211,139 @@
     return h + foot;
   }
 
-  function viewMap() {
-    var h = '<h2 class="vt">' + ICON.map + ' ' + t('tMap') + '</h2>';
-    if (S.param) {
-      var ex = rows('exhibitors').filter(function (x) { return x.stand_id === S.param && norm(x.status) === 'confirmed'; })[0];
-      h += '<div class="panel sel"><b>' + t('standSelected') + ' : ' + esc(S.param) + '</b>' + (ex ? ' — ' + esc(loc(ex, 'brand_name')) : '') + '</div>';
+  /* ---------- plan interactif ---------- */
+  var VB = window.STANDS_VIEWBOX || [841.89, 595.28];
+  var ZONES = window.STANDS || [];
+  var zoneById = {}; ZONES.forEach(function (z) { zoneById[z.id] = z; });
+  var TYPE_KEY = { normal: 'typeNormal', ilot: 'typeIlot', libre: 'typeLibre' };
+  var P = { ptrs: {}, start: null, moved: false, startDist: 0, startK: 1 };
+
+  function confirmedMap() { var m = {}; visibleExhibitors().forEach(function (x) { m[x.stand_id] = x; }); return m; }
+
+  function zonesHtml() {
+    var ex = confirmedMap(), f = S.mapCat !== 'all', sel = '';
+    var out = ZONES.map(function (z) {
+      var e = ex[z.id], cls = 'zone' + (e ? ' occ' : '');
+      if (f) cls += (e && e.category_fr === S.mapCat) ? ' match' : ' dim';
+      var label = z.id + (e ? ' – ' + loc(e, 'brand_name') : '');
+      var r = '<rect class="' + cls + (S.sel === z.id ? ' sel' : '') + '" data-zone="' + z.id + '" x="' + z.x + '" y="' + z.y + '" width="' + z.w + '" height="' + z.h +
+        '" rx="1.2" tabindex="0" role="button" aria-label="' + esc(label) + '"><title>' + esc(label) + '</title></rect>';
+      if (S.sel === z.id) { sel = r; return ''; }
+      return r;
+    }).join('');
+    return out + sel;                       // la zone sélectionnée est dessinée en dernier (au-dessus)
+  }
+  function mapChips() {
+    var base = visibleExhibitors();
+    return base.length ? chipsHtml(base, S.mapCat, 'data-mapcat') : '';
+  }
+  function resultsHtml(q) {
+    q = norm(q); if (!q) return '';
+    var list = sortByName(visibleExhibitors().filter(function (x) {
+      return norm([x.brand_name_fr, x.brand_name_ar, x.category_fr, x.category_ar, x.stand_id].join(' ')).indexOf(q) >= 0;
+    })).slice(0, 8);
+    if (!list.length) return '<div class="res none">' + t('noResult') + '</div>';
+    return list.map(function (x) {
+      return '<button class="res" data-pick="' + esc(x.stand_id) + '"><b>' + esc(loc(x, 'brand_name')) + '</b><span class="tag">' + esc(x.stand_id) + '</span></button>';
+    }).join('');
+  }
+  function standPanelHtml() {
+    if (!S.sel || !zoneById[S.sel]) return '<p class="small hint">' + t('mapTap') + '</p>';
+    var z = zoneById[S.sel], e = confirmedMap()[S.sel], h = '<div class="panel standcard">';
+    if (e) {
+      var ig = safeUrl(e.instagram_url), web = safeUrl(e.website_url), d = loc(e, 'description');
+      h += '<div class="sc-head">' + logoBox(e, true) + '<div><h3>' + esc(loc(e, 'brand_name')) + '</h3><span class="tag">' + esc(z.id) + '</span></div></div>' +
+        (e.category_fr ? '<div class="kv"><span>' + t('category') + '</span><b>' + esc(loc(e, 'category')) + '</b></div>' : '') +
+        (d ? '<p>' + esc(d) + '</p>' : '') +
+        ((ig || web) ? '<div class="actions">' + (ig ? '<a class="btn sm" href="' + esc(ig) + '" target="_blank" rel="noopener">' + t('instagram') + '</a>' : '') +
+          (web ? '<a class="btn sm" href="' + esc(web) + '" target="_blank" rel="noopener">' + t('website') + '</a>' : '') + '</div>' : '');
+    } else {
+      h += '<div class="sc-head"><div class="logo big"><span class="ph">?</span></div><div><h3>' + t('stand') + ' ' + esc(z.id) + '</h3><span class="small">' + t(TYPE_KEY[z.type]) + '</span></div></div><p class="muted">' + t('standSoon') + '</p>';
     }
-    h += '<p class="small hint">' + t('mapHint') + '</p>' +
-      '<div class="zoombar"><button class="btn" data-act="zout">' + t('zoomOut') + '</button><button class="btn" data-act="zreset">' + t('zoomReset') + '</button><button class="btn" data-act="zin">' + t('zoomIn') + '</button></div>' +
-      '<div class="mapscroll" id="mapscroll"><div class="mapwrap" id="mapwrap" style="width:' + S.zoom + '%"><img src="assets/implantation-plan.png" alt="Plan du marché – Hannibal Christmas Market" id="mapimg"></div></div>';
+    return h + '<div class="actions"><button class="btn" data-act="mapback">' + (S.lang === 'ar' ? '→ ' : '← ') + t('backToMap') + '</button></div></div>';
+  }
+
+  function viewMap() {
+    var h = '<h2 class="vt">' + ICON.map + ' ' + t('tMap') + '</h2>' +
+      '<div class="searchbox"><input id="mapSearch" class="search" type="search" placeholder="' + esc(t('mapSearch')) + '" value="' + esc(S.mapQ) + '" autocomplete="off"><div id="mapResults" class="results">' + resultsHtml(S.mapQ) + '</div></div>' +
+      '<div class="chips" id="mapChips">' + mapChips() + '</div>' +
+      '<div class="zoombar"><button class="btn sm" data-act="zout" aria-label="' + t('zoomOut') + '">−</button><button class="btn sm" data-act="zin" aria-label="' + t('zoomIn') + '">+</button><button class="btn sm" data-act="zreset">' + t('zoomReset') + '</button><span class="small hint">' + t('mapHint') + '</span></div>' +
+      '<div class="mapview" id="mapview" dir="ltr"><div class="mapstage" id="mapstage"><img src="assets/implantation-plan.png" alt="Plan du marché – Hannibal Christmas Market" draggable="false">' +
+      '<svg class="zones" id="zones" viewBox="0 0 ' + VB[0] + ' ' + VB[1] + '" preserveAspectRatio="none">' + zonesHtml() + '</svg></div></div>' +
+      '<div class="legend"><span><i class="lg occ"></i>' + t('legendOcc') + '</span><span><i class="lg sel"></i>' + t('legendSel') + '</span><span><i class="lg"></i>' + t('legendFree') + '</span></div>' +
+      '<div id="standPanel">' + standPanelHtml() + '</div>';
     return h;
+  }
+  function refreshMap() {
+    var z = $('#zones'); if (z) z.innerHTML = zonesHtml();
+    var c = $('#mapChips'); if (c) c.innerHTML = mapChips();
+    var p = $('#standPanel'); if (p) { p.innerHTML = standPanelHtml(); wireImages(p); }
+    var r = $('#mapResults'); if (r) r.innerHTML = resultsHtml(S.mapQ);
+  }
+
+  /* zoom / déplacement (souris, doigt, pincement) */
+  function mv() { return $('#mapview'); }
+  function clampView() {
+    var c = mv(); if (!c) return; var w = c.clientWidth, h = c.clientHeight, v = S.view;
+    v.k = Math.max(1, Math.min(6, v.k));
+    v.x = Math.min(0, Math.max(w - w * v.k, v.x)); v.y = Math.min(0, Math.max(h - h * v.k, v.y));
+  }
+  function applyView() { var s = $('#mapstage'); if (!s) return; clampView(); s.style.transform = 'translate(' + S.view.x + 'px,' + S.view.y + 'px) scale(' + S.view.k + ')'; }
+  function zoomAt(cx, cy, nk) {
+    var v = S.view; nk = Math.max(1, Math.min(6, nk)); var r = nk / v.k;
+    v.x = cx - (cx - v.x) * r; v.y = cy - (cy - v.y) * r; v.k = nk; applyView();
+  }
+  function zoomBy(f) { var c = mv(); if (c) zoomAt(c.clientWidth / 2, c.clientHeight / 2, S.view.k * f); }
+  function resetView() { S.view = { k: 1, x: 0, y: 0 }; applyView(); }
+  function focusZone(id, k) {
+    var z = zoneById[id], c = mv(); if (!z || !c) return;
+    var w = c.clientWidth, h = c.clientHeight, nk = k || 3;
+    var cx = (z.x + z.w / 2) / VB[0] * w, cy = (z.y + z.h / 2) / VB[1] * h;
+    S.view = { k: nk, x: w / 2 - cx * nk, y: h / 2 - cy * nk }; applyView();
+  }
+  function selectZone(id, auto) {
+    if (!zoneById[id]) return;
+    S.sel = id; refreshMap();
+    if (auto) focusZone(id, 3); else if (S.view.k < 1.5) focusZone(id, 2.5);
+    var p = $('#standPanel'); if (p && p.scrollIntoView) p.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+  function ptrDist() { var k = Object.keys(P.ptrs), a = P.ptrs[k[0]], b = P.ptrs[k[1]]; return Math.hypot(a.x - b.x, a.y - b.y); }
+  function ptrMid() { var k = Object.keys(P.ptrs), a = P.ptrs[k[0]], b = P.ptrs[k[1]]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; }
+  function initMap() {
+    var c = mv(); if (!c) return;
+    P.ptrs = {}; P.moved = false;
+    c.addEventListener('pointerdown', function (e) {
+      P.ptrs[e.pointerId] = { x: e.clientX, y: e.clientY };
+      var n = Object.keys(P.ptrs).length;
+      if (n === 1) { P.start = { x: e.clientX, y: e.clientY }; P.moved = false; }
+      if (n === 2) { P.startDist = ptrDist(); P.startK = S.view.k; P.moved = true; }
+    });
+    c.addEventListener('pointermove', function (e) {
+      var p = P.ptrs[e.pointerId]; if (!p) return;
+      var n = Object.keys(P.ptrs).length;
+      if (n === 2) {
+        p.x = e.clientX; p.y = e.clientY;
+        var m = ptrMid(), r = c.getBoundingClientRect();
+        if (P.startDist > 0) zoomAt(m.x - r.left, m.y - r.top, P.startK * ptrDist() / P.startDist);
+        return;
+      }
+      if (!P.moved && Math.hypot(e.clientX - P.start.x, e.clientY - P.start.y) < 6) return;
+      P.moved = true;
+      try { if (!c.hasPointerCapture(e.pointerId)) c.setPointerCapture(e.pointerId); } catch (err) {}
+      S.view.x += e.clientX - p.x; S.view.y += e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; applyView();
+    });
+    var up = function (e) {
+      if (!P.ptrs[e.pointerId]) return;
+      delete P.ptrs[e.pointerId];
+      if (P.moved) { S.justPanned = true; setTimeout(function () { S.justPanned = false; }, 80); }
+      var k = Object.keys(P.ptrs); if (k.length === 1) P.start = { x: P.ptrs[k[0]].x, y: P.ptrs[k[0]].y };
+    };
+    c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+    c.addEventListener('wheel', function (e) {
+      e.preventDefault(); var r = c.getBoundingClientRect();
+      zoomAt(e.clientX - r.left, e.clientY - r.top, S.view.k * (e.deltaY < 0 ? 1.2 : 1 / 1.2));
+    }, { passive: false });
+    if (S.focusPending && S.sel) { S.focusPending = false; focusZone(S.sel, 3); } else applyView();
   }
 
   function viewExhibitors(foodOnly) {
@@ -235,13 +358,14 @@
     }
     return h + '<div class="cards" id="exList" data-food="' + (foodOnly ? 1 : 0) + '">' + exListHtml(base, foodOnly) + '</div>';
   }
-  function chipsHtml(base) {
+  function chipsHtml(base, cur, attr) {
+    cur = cur || S.cat; attr = attr || 'data-cat';
     var present = {}; base.forEach(function (x) { if (x.category_fr) present[x.category_fr] = 1; });
     var cats = rows('categories').filter(function (c) { return norm(c.status) === 'active' && present[c.category_fr]; });
     if (!cats.length) cats = Object.keys(present).map(function (n) { return { category_fr: n, category_ar: '', icon: '' }; });
-    var h = '<button class="chip' + (S.cat === 'all' ? ' on' : '') + '" data-cat="all">' + t('all') + '</button>';
+    var h = '<button class="chip' + (cur === 'all' ? ' on' : '') + '" ' + attr + '="all">' + t('all') + '</button>';
     cats.forEach(function (c) {
-      h += '<button class="chip' + (S.cat === c.category_fr ? ' on' : '') + '" data-cat="' + esc(c.category_fr) + '">' + esc(c.icon || '') + ' ' + esc(loc(c, 'category')) + '</button>';
+      h += '<button class="chip' + (cur === c.category_fr ? ' on' : '') + '" ' + attr + '="' + esc(c.category_fr) + '">' + esc(c.icon || '') + ' ' + esc(loc(c, 'category')) + '</button>';
     });
     return h;
   }
@@ -357,8 +481,17 @@
   function closeModal() { var b = $('#modal'); b.classList.add('hidden'); b.innerHTML = ''; document.body.classList.remove('noscroll'); }
 
   /* ---------- rendu général ---------- */
-  function render(resetScroll) {
+  // mode : true = changement de page ; false = actualisation des données ; 'lang' = changement de langue
+  function render(mode) {
     var v = $('#view'), r = S.route, html;
+    var banner = '';
+    if (S.loaded) {
+      var bad = Object.keys(S.err).filter(function (k) { return S.err[k]; });
+      if (bad.length) banner = '<div class="notice">' + t(bad.some(function (k) { return S.data[k]; }) ? 'dataStale' : 'dataError') + ' <button class="btn sm" data-act="retry">' + t('retry') + '</button>' +
+        (location.protocol === 'file:' ? '<div class="small">Mode fichier local : le navigateur bloque Google Sheets. Publiez le site (GitHub Pages) ou lancez un serveur local pour tester.</div>' : '') + '</div>';
+    }
+    // sur le plan, une actualisation ne doit pas réinitialiser le zoom ni la recherche en cours
+    if (r === 'map' && mode === false && $('#mapview')) { var b = $('#banner'); if (b) b.innerHTML = banner; refreshMap(); chrome(); return; }
     if (r === 'home') html = viewHome();
     else if (r === 'map') html = viewMap();
     else if (r === 'exhibitors') html = viewExhibitors(false);
@@ -368,15 +501,11 @@
     else if (r === 'experiences') html = viewExperiences();
     else if (r === 'feedback') html = viewFeedback();
     else html = viewHome();
-    var banner = '';
-    if (S.loaded) {
-      var bad = Object.keys(S.err).filter(function (k) { return S.err[k]; });
-      if (bad.length) banner = '<div class="notice">' + t(bad.some(function (k) { return S.data[k]; }) ? 'dataStale' : 'dataError') + ' <button class="btn sm" data-act="retry">' + t('retry') + '</button>' + (location.protocol === 'file:' ? '<div class="small">Mode fichier local : le navigateur bloque Google Sheets. Publiez le site (GitHub Pages) ou lancez un serveur local pour tester.</div>' : '') + '</div>';
-    }
-    v.innerHTML = banner + html;
+    v.innerHTML = '<div id="banner">' + banner + '</div>' + html;
     wireImages(v);
+    if (r === 'map') initMap();
     chrome();
-    if (resetScroll !== false) window.scrollTo(0, 0);
+    if (mode === true) window.scrollTo(0, 0);
   }
   function chrome() {
     document.documentElement.lang = S.lang; document.documentElement.dir = S.lang === 'ar' ? 'rtl' : 'ltr';
@@ -399,42 +528,50 @@
   function route() {
     var parts = location.hash.replace(/^#\/?/, '').split('/');
     var r = ROUTES.indexOf(parts[0]) >= 0 ? parts[0] : 'home';
-    S.route = r; S.param = decodeURIComponent(parts[1] || '').replace(/[^\w-]/g, '');
+    S.route = r; S.param = decodeURIComponent(parts[1] || '').replace(/[^\w-]/g, '').toUpperCase();
+    if (r === 'map') { S.sel = zoneById[S.param] ? S.param : null; S.focusPending = !!S.sel; S.view = { k: 1, x: 0, y: 0 }; S.mapCat = 'all'; S.mapQ = ''; }
     closeModal(); render(true);
   }
   function setLang(l) {
-    S.lang = l; try { localStorage.setItem('hcm_lang', l); } catch (e) {} render(false);
-  }
-  function zoom(d) {
-    S.zoom = d === 0 ? 100 : Math.max(100, Math.min(400, S.zoom + d));
-    var w = $('#mapwrap'); if (w) w.style.width = S.zoom + '%';
+    S.lang = l; try { localStorage.setItem('hcm_lang', l); } catch (e) {} render('lang');
   }
 
   document.addEventListener('click', function (e) {
-    var el = e.target.closest('[data-act],[data-stand],[data-day],[data-cat],#btnFr,#btnAr,#btnRefresh'); if (!el) return;
+    var el = e.target.closest('[data-act],[data-stand],[data-day],[data-cat],[data-mapcat],[data-zone],[data-pick],#btnFr,#btnAr,#btnRefresh'); if (!el) return;
     if (el.id === 'btnFr') return setLang('fr');
     if (el.id === 'btnAr') return setLang('ar');
     if (el.id === 'btnRefresh') return void refresh();
+    if (el.dataset.zone) { if (S.justPanned) return; return selectZone(el.dataset.zone, false); }
+    if (el.dataset.pick) { S.mapQ = ''; var si = $('#mapSearch'); if (si) si.value = ''; return selectZone(el.dataset.pick, true); }
+    if (el.dataset.mapcat) { S.mapCat = el.dataset.mapcat; return refreshMap(); }
     if (el.dataset.stand) return openStand(el.dataset.stand);
-    if (el.dataset.day) { S.day = el.dataset.day; var tabs = document.querySelectorAll('.tab'); Array.prototype.forEach.call(tabs, function (b) { b.classList.toggle('on', b.dataset.day === S.day); }); $('#events').innerHTML = eventsHtml(); return wireImages($('#events')); }
+    if (el.dataset.day) { S.day = el.dataset.day; Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) { b.classList.toggle('on', b.dataset.day === S.day); }); $('#events').innerHTML = eventsHtml(); return wireImages($('#events')); }
     if (el.dataset.cat) { S.cat = el.dataset.cat; $('#chips').innerHTML = chipsHtml(visibleExhibitors()); $('#exList').innerHTML = exListHtml(visibleExhibitors(), false); return wireImages($('#exList')); }
     var a = el.dataset.act;
     if (a === 'retry') return void refresh();
     if (a === 'close') return closeModal();
-    if (a === 'zin') return zoom(50);
-    if (a === 'zout') return zoom(-50);
-    if (a === 'zreset') return zoom(0);
+    if (a === 'zin') return zoomBy(1.5);
+    if (a === 'zout') return zoomBy(1 / 1.5);
+    if (a === 'zreset') return resetView();
+    if (a === 'mapback') { S.sel = null; resetView(); return refreshMap(); }
   });
   document.addEventListener('input', function (e) {
-    if (e.target.id !== 'search') return;
-    S.q = e.target.value; var l = $('#exList'); if (l) { l.innerHTML = exListHtml(visibleExhibitors(), false); wireImages(l); }
+    if (e.target.id === 'search') {
+      S.q = e.target.value; var l = $('#exList'); if (l) { l.innerHTML = exListHtml(visibleExhibitors(), false); wireImages(l); }
+    } else if (e.target.id === 'mapSearch') {
+      S.mapQ = e.target.value; var r = $('#mapResults'); if (r) r.innerHTML = resultsHtml(S.mapQ);
+    }
   });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeModal(); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') closeModal();
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset && e.target.dataset.zone) { e.preventDefault(); selectZone(e.target.dataset.zone, false); }
+  });
   $('#modal').addEventListener('click', function (e) { if (e.target.id === 'modal') closeModal(); });
   window.addEventListener('hashchange', route);
+  window.addEventListener('resize', function () { applyView(); });
 
   /* ---------- démarrage ---------- */
-  window.__HCM__ = { S: S, parseCSV: parseCSV, refresh: refresh, render: render };   // utile pour les tests
+  window.__HCM__ = { S: S, parseCSV: parseCSV, refresh: refresh, render: render, zoneById: zoneById };   // utile pour les tests
   route();
   refresh();
   setInterval(function () { if (!document.hidden) refresh(); }, Math.max(2, C.REFRESH_MINUTES) * 60000);
