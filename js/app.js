@@ -139,7 +139,7 @@
     return Math.round((new Date(b + 'T12:00:00Z') - new Date(a + 'T12:00:00Z')) / 86400000);
   }
 
-  /* ---------- icônes vectorielles modernes ---------- */
+  /* ---------- icônes vectorielles de Noël & interface ---------- */
   var SVG_ICON = {
     home: '<svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/></svg>',
     map: '<svg viewBox="0 0 24 24"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>',
@@ -149,9 +149,21 @@
     food: '<svg viewBox="0 0 24 24"><path d="M17 8h1a4 4 0 0 1 0 8h-1"/><path d="M4 8h13v9a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4Z"/><path d="M8 3c0 1.5 1.5 1.5 1.5 3"/><path d="M12 3c0 1.5 1.5 1.5 1.5 3"/></svg>',
     experiences: '<svg viewBox="0 0 24 24"><polygon points="12 2 7 9 10 9 5 15 9 15 4 20 20 20 15 15 19 15 14 9 17 9"/><line x1="12" y1="20" x2="12" y2="23"/></svg>',
     feedback: '<svg viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.5 8.6 8.6 0 0 1-3.9-.9L3 21l1.9-5.4A8.5 8.5 0 1 1 21 11.5Z"/><path d="m12 8.5 1 2 2.2.3-1.6 1.5.4 2.2-2-1-2 1 .4-2.2-1.6-1.5 2.2-.3z"/></svg>',
-    camera: '<svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>'
+    camera: '<svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>',
+    snowflake: '<svg viewBox="0 0 24 24"><line x1="12" y1="2" x2="12" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="4.9" y1="4.9" x2="19.1" y2="19.1"/><line x1="19.1" y1="4.9" x2="4.9" y2="19.1"/><polyline points="9 4 12 7 15 4"/><polyline points="9 20 12 17 15 20"/><polyline points="4 9 7 12 4 15"/><polyline points="20 9 17 12 20 15"/></svg>',
+    gift: '<svg viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 4.8 0 0 1 12 8a4.8 4.8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/></svg>',
+    bell: '<svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>',
+    star: '<svg viewBox="0 0 24 24"><polygon points="12 2 15.1 8.3 22 9.3 17 14.1 18.2 21 12 17.8 5.8 21 7 14.1 2 9.3 8.9 8.3"/></svg>',
+    clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>',
+    pin: '<svg viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>',
+    ticket: '<svg viewBox="0 0 24 24"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></svg>',
+    parking: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M9 17V7h4a3 3 0 0 1 0 6H9"/></svg>',
+    compass: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polygon points="16.2 7.8 14.1 14.1 7.8 16.2 9.9 9.9"/></svg>',
+    phone: '<svg viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.8a2 2 0 0 1-.4 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.2a2 2 0 0 1 2.1-.4c.8.3 1.8.6 2.8.7a2 2 0 0 1 1.7 1.9Z"/></svg>',
+    share: '<svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.6" y1="13.5" x2="15.4" y2="17.5"/><line x1="15.4" y1="6.5" x2="8.6" y2="10.5"/></svg>'
   };
 
+  var TILE_TONE = { map: '', exhibitors: '', program: 'tone-gold', info: 'tone-navy', food: 'tone-pine', experiences: '', feedback: 'tone-gold' };
   var TITLE = { map: 'tMap', exhibitors: 'tExhibitors', program: 'tProgram', info: 'tInfo', food: 'tFood', experiences: 'tExperiences', feedback: 'tFeedback' };
   var DESC = { map: 'dMap', exhibitors: 'dExhibitors', program: 'dProgram', info: 'dInfo', food: 'dFood', experiences: 'dExperiences', feedback: 'dFeedback' };
 
@@ -217,8 +229,14 @@
 
   function viewHome() {
     var bulbs = new Array(19).join('<i></i>');
+    var ornaments = '<div class="hero-ornaments" aria-hidden="true">' +
+      '<span class="orn o1">' + SVG_ICON.snowflake + '</span>' +
+      '<span class="orn o2">' + SVG_ICON.star + '</span>' +
+      '<span class="orn o3">' + SVG_ICON.gift + '</span>' +
+      '<span class="orn o4">' + SVG_ICON.bell + '</span></div>';
     var h = '<section class="hero">' +
       '<div class="garland" aria-hidden="true">' + bulbs + '</div>' +
+      ornaments +
       '<div class="hero-inner">' +
       '<div class="logo-badge"><img src="assets/logo-hannibal-park.png" alt="Hannibal Park" data-fb="1"></div>' +
       '<div>' + heroStatusHtml() + '</div>' +
@@ -226,18 +244,19 @@
       '<h1>HANNIBAL<br>CHRISTMAS MARKET</h1>' +
       '<div class="subt">' + t('sub') + '</div>' +
       '<p class="slogan" dir="ltr">' + t('slogan') + '</p>' +
-      '<div class="hero-meta"><span class="dates">🎄 ' + t('dates') + '</span><span class="venue-pill">📍 ' + t('venue') + '</span></div>' +
+      '<div class="hero-meta"><span class="dates">' + SVG_ICON.experiences + ' ' + t('dates') + '</span><span class="venue-pill">' + SVG_ICON.pin + ' ' + t('venue') + '</span></div>' +
       '<div class="hero-ctas">' +
-      '<a class="btn-hero-gold" href="#/map">🗺️ ' + esc(t('tMap')) + '</a>' +
-      '<a class="btn-hero-glass" href="#/program">✨ ' + esc(t('tProgram')) + '</a>' +
+      '<a class="btn-hero-gold" href="#/map">' + SVG_ICON.map + ' ' + esc(t('tMap')) + '</a>' +
+      '<a class="btn-hero-glass" href="#/program">' + SVG_ICON.star + ' ' + esc(t('tProgram')) + '</a>' +
       '</div></div></section>';
 
     h += newsBox() + nowBox() + photoSpotlightHtml();
 
     h += '<div class="grid">' + ['map', 'exhibitors', 'program', 'info', 'food', 'experiences', 'feedback'].map(function (k, idx) {
       var cls = 'tile' + (k === 'map' ? ' featured' : '');
+      var tone = (k !== 'map' && TILE_TONE[k]) ? ' ' + TILE_TONE[k] : '';
       return '<a class="' + cls + '" style="--i:' + idx + '" href="#/' + k + '">' +
-        '<div class="tile-top"><span class="ico-wrap" aria-hidden="true">' + SVG_ICON[k] + '</span><span class="tile-arrow" aria-hidden="true">→</span></div>' +
+        '<div class="tile-top"><span class="ico-wrap' + tone + '" aria-hidden="true">' + SVG_ICON[k] + '</span><span class="tile-arrow" aria-hidden="true">→</span></div>' +
         '<div class="tile-text"><b>' + t(TITLE[k]) + '</b><span class="tile-desc">' + t(DESC[k]) + '</span></div></a>';
     }).join('') + '</div>';
     return h;
@@ -247,14 +266,14 @@
     var list = rows('updates').filter(function (u) { return norm(u.status) === 'confirmed' && (u.title_fr || u.title_ar || u.message_fr || u.message_ar); })
       .sort(function (a, b) { return String(b.publication_date).localeCompare(String(a.publication_date)); }).slice(0, 3);
     if (!list.length) return '';
-    return '<section class="panel news"><h2>📣 ' + t('news') + '</h2>' + list.map(function (u) {
+    return '<section class="panel news"><h2><span class="bell-anim" aria-hidden="true">' + SVG_ICON.bell + '</span> ' + t('news') + '</h2>' + list.map(function (u) {
       return '<div class="event"><b>' + esc(loc(u, 'title')) + '</b><div>' + esc(loc(u, 'message')) + '</div></div>';
     }).join('') + '</section>';
   }
 
   function nowBox() {
-    var head = '<section class="panel now"><h2><span class="live-dot" aria-hidden="true"></span> ' + t('nowTitle') + '</h2>';
-    var foot = '<a class="btn gold" href="#/program">' + t('seeProgram') + '</a></section>';
+    var head = '<section class="panel now"><h2><span class="live-dot" aria-hidden="true"></span><span class="bell-anim" aria-hidden="true">' + SVG_ICON.bell + '</span> ' + t('nowTitle') + '</h2>';
+    var foot = '<a class="btn gold" href="#/program">' + SVG_ICON.program + ' ' + t('seeProgram') + '</a></section>';
     var tn = tunisNow(), first = C.EVENT_DATES[0], last = C.EVENT_DATES[C.EVENT_DATES.length - 1];
     if (tn.date < first) return head + '<p class="msg">' + t('nowBefore') + '</p>' + foot;
     if (tn.date > last) return head + '<p class="msg">' + t('nowAfter') + '</p></section>';
@@ -360,7 +379,7 @@
       '<div class="chips" id="mapChips">' + mapChips() + '</div>' +
       '<div class="map-toolbar">' +
       '<div class="zoombar"><button class="btn sm" data-act="zout" aria-label="' + t('zoomOut') + '">−</button><button class="btn sm" data-act="zin" aria-label="' + t('zoomIn') + '">+</button><button class="btn sm" data-act="zreset">' + t('zoomReset') + '</button></div>' +
-      '<button class="photo-jump-btn" type="button" data-act="photospot">' + esc(t('photoSpotBtn')) + '</button>' +
+      '<button class="photo-jump-btn" type="button" data-act="photospot">' + SVG_ICON.camera + ' <span>' + esc(t('photoSpotBtn').replace(/^📸\s*/, '')) + '</span></button>' +
       '</div>' +
       '<p class="small hint">' + t('mapHint') + '</p>' +
       '<div class="mapview" id="mapview" dir="ltr"><div class="mapstage" id="mapstage"><img src="assets/implantation-plan.png" alt="Plan du marché – Hannibal Christmas Market" draggable="false">' +
@@ -510,9 +529,9 @@
     if (!items.length) return '<div class="empty">' + t('noProgram') + '</div>';
     return items.map(function (a) {
       var tm = hhmm(a.start_time) + (hhmm(a.end_time) ? ' – ' + hhmm(a.end_time) : ''), img = safeUrl(a.image_url);
-      return '<div class="event' + (a._st === 'cancelled' ? ' cancelled' : '') + '"><div class="etop"><time>' + esc(tm) + '</time>' + badge(a._st) + '</div>' +
+      return '<div class="event' + (a._st === 'cancelled' ? ' cancelled' : '') + '"><div class="etop"><time>' + SVG_ICON.clock + ' ' + esc(tm) + '</time>' + badge(a._st) + '</div>' +
         '<b>' + esc(loc(a, 'activity')) + '</b>' +
-        (loc(a, 'location') ? '<div class="small">📍 ' + esc(loc(a, 'location')) + '</div>' : '') +
+        (loc(a, 'location') ? '<div class="small meta-row">' + SVG_ICON.pin + ' ' + esc(loc(a, 'location')) + '</div>' : '') +
         (loc(a, 'description') ? '<div>' + esc(loc(a, 'description')) + '</div>' : '') +
         (img ? '<img class="eimg" src="' + esc(img) + '" alt="" loading="lazy" data-fb="1">' : '') + '</div>';
     }).join('');
@@ -521,19 +540,19 @@
   function viewExperiences() {
     var h = vtHtml('experiences', esc(t('tExperiences')));
     h += '<div class="event photo-exp">' +
-      '<div class="etop"><time>📸 SL-05 &amp; SL-06</time><span class="badge b-photo">🎄 ' + esc(t('photoSpotBadge')) + '</span></div>' +
+      '<div class="etop"><time>' + SVG_ICON.camera + ' SL-05 &amp; SL-06</time><span class="badge b-photo">🎄 ' + esc(t('photoSpotBadge')) + '</span></div>' +
       '<b>' + esc(t('photoSpotTitle')) + '</b>' +
-      '<div class="small">📍 ' + esc(t('photoSpotSub')) + '</div>' +
+      '<div class="small meta-row">' + SVG_ICON.pin + ' ' + esc(t('photoSpotSub')) + '</div>' +
       '<div>' + esc(t('photoSpotDesc')) + '</div>' +
-      '<div class="actions" style="justify-content:flex-start;margin-top:10px"><a class="btn sm gold" href="#/map/SL-05">🗺️ ' + esc(t('seeOnMap')) + '</a></div>' +
+      '<div class="actions" style="justify-content:flex-start;margin-top:10px"><a class="btn sm gold" href="#/map/SL-05">' + SVG_ICON.map + ' ' + esc(t('seeOnMap')) + '</a></div>' +
       '</div>';
     if (failed('experiences')) return h + errBox();
     var items = visibleExperiences().sort(function (a, b) { return (a.date + (a.start_time || '')).localeCompare(b.date + (b.start_time || '')); });
     if (!items.length) return h + '<div class="empty">' + t('noExperiences') + '</div>';
     return h + items.map(function (a) {
       var img = safeUrl(a.image_url), when = [a.date ? dayLabel(a.date) : '', hhmm(a.start_time) + (hhmm(a.end_time) ? ' – ' + hhmm(a.end_time) : '')].filter(Boolean).join(' · ');
-      return '<div class="event' + (a._st === 'cancelled' ? ' cancelled' : '') + '"><div class="etop"><time>' + esc(when) + '</time>' + badge(a._st) + '</div>' +
-        '<b>' + esc(loc(a, 'title')) + '</b>' + (a.location ? '<div class="small">📍 ' + esc(a.location) + '</div>' : '') +
+      return '<div class="event' + (a._st === 'cancelled' ? ' cancelled' : '') + '"><div class="etop"><time>' + SVG_ICON.clock + ' ' + esc(when) + '</time>' + badge(a._st) + '</div>' +
+        '<b>' + esc(loc(a, 'title')) + '</b>' + (a.location ? '<div class="small meta-row">' + SVG_ICON.pin + ' ' + esc(a.location) + '</div>' : '') +
         (loc(a, 'description') ? '<div>' + esc(loc(a, 'description')) + '</div>' : '') +
         (img ? '<img class="eimg" src="' + esc(img) + '" alt="" loading="lazy" data-fb="1">' : '') + '</div>';
     }).join('');
@@ -556,17 +575,19 @@
     var h = vtHtml('info', esc(t('tInfo')));
     if (failed('information')) return h + errBox();
     var m = infoMap();
-    var line = function (label, key, strong) {
+    var line = function (label, key, ico, strong) {
       var v = infoVal(m, key);
-      return '<div class="event' + (strong ? ' strong' : '') + '"><b>' + label + '</b><div>' + (v ? esc(v) : '<span class="muted">' + t('pending') + '</span>') + '</div></div>';
+      return '<div class="event info-card' + (strong ? ' strong' : '') + '">' +
+        '<span class="info-ico" aria-hidden="true">' + (SVG_ICON[ico] || SVG_ICON.info) + '</span>' +
+        '<div class="info-body"><b>' + label + '</b><div>' + (v ? esc(v) : '<span class="muted">' + t('pending') + '</span>') + '</div></div></div>';
     };
-    h += line(t('iDates'), 'event_dates') + line(t('iVenue'), 'venue') + line(t('iEntry'), 'market_entry', true) + line(t('iHours'), 'opening_hours') + line(t('iParking'), 'parking');
+    h += line(t('iDates'), 'event_dates', 'program') + line(t('iVenue'), 'venue', 'pin') + line(t('iEntry'), 'market_entry', 'ticket', true) + line(t('iHours'), 'opening_hours', 'clock') + line(t('iParking'), 'parking', 'parking');
     var maps = m.google_maps_url && norm(m.google_maps_url.status) === 'confirmed' ? safeUrl(m.google_maps_url.value_fr || m.google_maps_url.value_ar) : '';
-    if (maps) h += '<div class="event"><b>' + t('iAccess') + '</b><div><a class="btn gold" href="' + esc(maps) + '" target="_blank" rel="noopener">🧭 ' + t('route') + '</a></div></div>';
+    if (maps) h += '<div class="event info-card"><span class="info-ico" aria-hidden="true">' + SVG_ICON.compass + '</span><div class="info-body"><b>' + t('iAccess') + '</b><div style="margin-top:6px"><a class="btn gold sm" href="' + esc(maps) + '" target="_blank" rel="noopener">' + SVG_ICON.compass + ' ' + t('route') + '</a></div></div></div>';
     var contacts = ['contact_1', 'contact_2', 'contact_3'].map(function (k) { return m[k] && norm(m[k].status) === 'confirmed' ? (m[k].value_fr || m[k].value_ar) : ''; }).filter(Boolean);
     if (!contacts.length && S.err.information) contacts = C.FALLBACK_CONTACTS;
-    if (contacts.length) h += '<div class="event"><b>' + t('iContacts') + '</b>' + contacts.map(phoneBtns).join('') + '</div>';
-    var soc = socialLinks(m); if (soc) h += '<div class="event"><b>' + t('iSocial') + '</b><div>' + soc + '</div></div>';
+    if (contacts.length) h += '<div class="event info-card"><span class="info-ico" aria-hidden="true">' + SVG_ICON.phone + '</span><div class="info-body"><b>' + t('iContacts') + '</b>' + contacts.map(phoneBtns).join('') + '</div></div>';
+    var soc = socialLinks(m); if (soc) h += '<div class="event info-card"><span class="info-ico" aria-hidden="true">' + SVG_ICON.share + '</span><div class="info-body"><b>' + t('iSocial') + '</b><div class="socials">' + soc + '</div></div></div>';
     return h;
   }
 
