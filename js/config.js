@@ -36,6 +36,9 @@
     DEFAULT_DURATION_MIN: 60,
 
     // Contacts de secours si l'onglet Information est indisponible
-    FALLBACK_CONTACTS: ["+216 26 748 151", "+216 52 426 440", "+216 26 562 000"]
+    FALLBACK_CONTACTS: ["+216 26 748 151", "+216 52 426 440", "+216 26 562 000"],
+
+    // Emplacements dédiés à l'espace photo Noël / coin instagrammable
+    PHOTO_SPOTS: ["SL-05", "SL-06"]
   };
 })();

@@ -30,6 +30,15 @@
   };
   var rows = function (k) { return S.data[k] || []; };
   var failed = function (k) { return !!S.err[k] && !S.data[k]; };   // échec sans aucune donnée valide
+  var isPhotoSpot = function (id) { return (C.PHOTO_SPOTS || ['SL-05', 'SL-06']).indexOf(id) >= 0; };
+
+  var toastTimer = null;
+  function showToast(msg) {
+    var el = $('#toast'); if (!el || !msg) return;
+    el.textContent = msg; el.classList.remove('hidden');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.add('hidden'); }, 2400);
+  }
 
   /* ---------- lecture CSV ---------- */
   function parseCSV(text) {
@@ -64,18 +73,20 @@
     }).finally(function () { clearTimeout(to); });
   }
 
-  function refresh() {
+  function refresh(manual) {
     if (S.loading) return Promise.resolve();
     S.loading = true; busy(true);
     var keys = Object.keys(C.SHEETS);
     return Promise.allSettled(keys.map(load)).then(function (res) {
+      var okAny = false;
       res.forEach(function (r, i) {
         var k = keys[i];
-        if (r.status === 'fulfilled') { S.data[k] = r.value; S.err[k] = false; }
+        if (r.status === 'fulfilled') { S.data[k] = r.value; S.err[k] = false; okAny = true; }
         else { S.err[k] = true; if (!S.data[k]) S.data[k] = null; }
       });
-      if (res.some(function (r) { return r.status === 'fulfilled'; })) S.updatedAt = new Date();
+      if (okAny) S.updatedAt = new Date();
       S.loading = false; S.loaded = true; busy(false); render(false);
+      if (manual && okAny) showToast(t('refreshedToast'));
     });
   }
   function busy(b) { var r = $('#btnRefresh'); if (r) r.classList.toggle('spin', !!b); }
@@ -124,19 +135,36 @@
   function dayLabel(d) {
     return new Date(d + 'T12:00:00').toLocaleDateString(t('locale'), { weekday: 'short', day: 'numeric', month: 'short' });
   }
+  function daysDiff(a, b) {
+    return Math.round((new Date(b + 'T12:00:00Z') - new Date(a + 'T12:00:00Z')) / 86400000);
+  }
 
-  /* ---------- briques d'affichage ---------- */
-  var ICON = { map: '🗺️', exhibitors: '🏷️', program: '📅', info: 'ℹ️', food: '🍽️', experiences: '🎄', feedback: '💬' };
+  /* ---------- icônes vectorielles modernes ---------- */
+  var SVG_ICON = {
+    home: '<svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/></svg>',
+    map: '<svg viewBox="0 0 24 24"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>',
+    exhibitors: '<svg viewBox="0 0 24 24"><path d="M3 9l1-5h16l1 5"/><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8"/></svg>',
+    program: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="3"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="m12 13 1 2 2 1-2 1-1 2-1-2-2-1 2-1z"/></svg>',
+    info: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="12" y1="16" x2="12" y2="12"/><circle cx="12" cy="8.5" r=".7" fill="currentColor"/></svg>',
+    food: '<svg viewBox="0 0 24 24"><path d="M17 8h1a4 4 0 0 1 0 8h-1"/><path d="M4 8h13v9a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4Z"/><path d="M8 3c0 1.5 1.5 1.5 1.5 3"/><path d="M12 3c0 1.5 1.5 1.5 1.5 3"/></svg>',
+    experiences: '<svg viewBox="0 0 24 24"><polygon points="12 2 7 9 10 9 5 15 9 15 4 20 20 20 15 15 19 15 14 9 17 9"/><line x1="12" y1="20" x2="12" y2="23"/></svg>',
+    feedback: '<svg viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.5 8.6 8.6 0 0 1-3.9-.9L3 21l1.9-5.4A8.5 8.5 0 1 1 21 11.5Z"/><path d="m12 8.5 1 2 2.2.3-1.6 1.5.4 2.2-2-1-2 1 .4-2.2-1.6-1.5 2.2-.3z"/></svg>',
+    camera: '<svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>'
+  };
+
   var TITLE = { map: 'tMap', exhibitors: 'tExhibitors', program: 'tProgram', info: 'tInfo', food: 'tFood', experiences: 'tExperiences', feedback: 'tFeedback' };
   var DESC = { map: 'dMap', exhibitors: 'dExhibitors', program: 'dProgram', info: 'dInfo', food: 'dFood', experiences: 'dExperiences', feedback: 'dFeedback' };
 
+  function vtHtml(key, label) {
+    return '<h2 class="vt"><span class="vt-ico" aria-hidden="true">' + (SVG_ICON[key] || '') + '</span><span>' + label + '</span></h2>';
+  }
   function badge(st) {
     if (st === 'updated') return '<span class="badge b-upd">' + t('stUpdated') + '</span>';
     if (st === 'cancelled') return '<span class="badge b-can">' + t('stCancelled') + '</span>';
     if (st === 'a confirmer') return '<span class="badge b-pen">' + t('stPending') + '</span>';
     return '';
   }
-  function errBox(key) {
+  function errBox() {
     return '<div class="empty err">' + t('sectionError') + '<br><button class="btn" data-act="retry">' + t('retry') + '</button></div>';
   }
   function logoBox(x, big) {
@@ -161,18 +189,56 @@
   }
 
   /* ---------- vues ---------- */
+  function heroStatusHtml() {
+    var tn = tunisNow(), first = C.EVENT_DATES[0], last = C.EVENT_DATES[C.EVENT_DATES.length - 1];
+    if (tn.date >= first && tn.date <= last) {
+      return '<div class="status-pill"><span class="dot" aria-hidden="true"></span><span>' + esc(t('countdownLive')) + '</span></div>';
+    }
+    if (tn.date < first) {
+      var d = daysDiff(tn.date, first);
+      var label = d === 0 ? t('countdownToday') : (d === 1 ? t('countdownTomorrow') : t('countdownDays').replace('{n}', d));
+      return '<div class="status-pill"><span>✨ ' + esc(label) + '</span></div>';
+    }
+    return '';
+  }
+
+  function photoSpotlightHtml() {
+    return '<section class="photo-spotlight">' +
+      '<div class="photo-spotlight-info">' +
+      '<div class="photo-cam" aria-hidden="true">' + SVG_ICON.camera + '</div>' +
+      '<div>' +
+      '<span class="photo-spotlight-badge">' + esc(t('photoSpotBadge')) + '</span>' +
+      '<h3>' + esc(t('photoSpotTitle')) + '</h3>' +
+      '<p>' + esc(t('photoSpotSub')) + '</p>' +
+      '</div></div>' +
+      '<a class="btn sm gold" href="#/map/SL-05">' + esc(t('photoSpotCta')) + '</a>' +
+      '</section>';
+  }
+
   function viewHome() {
+    var bulbs = new Array(19).join('<i></i>');
     var h = '<section class="hero">' +
+      '<div class="garland" aria-hidden="true">' + bulbs + '</div>' +
+      '<div class="hero-inner">' +
       '<div class="logo-badge"><img src="assets/logo-hannibal-park.png" alt="Hannibal Park" data-fb="1"></div>' +
+      '<div>' + heroStatusHtml() + '</div>' +
       '<div class="brand">' + t('presents') + '</div>' +
       '<h1>HANNIBAL<br>CHRISTMAS MARKET</h1>' +
       '<div class="subt">' + t('sub') + '</div>' +
-      '<p class="slogan">' + t('slogan') + '</p>' +
-      '<div class="dates">' + t('dates') + '</div>' +
-      '<p class="venue">' + t('venue') + '</p></section>';
-    h += newsBox() + nowBox();
-    h += '<div class="grid">' + ['map', 'exhibitors', 'program', 'info', 'food', 'experiences', 'feedback'].map(function (k) {
-      return '<a class="tile" href="#/' + k + '"><span class="ico">' + ICON[k] + '</span><b>' + t(TITLE[k]) + '</b><span>' + t(DESC[k]) + '</span></a>';
+      '<p class="slogan" dir="ltr">' + t('slogan') + '</p>' +
+      '<div class="hero-meta"><span class="dates">🎄 ' + t('dates') + '</span><span class="venue-pill">📍 ' + t('venue') + '</span></div>' +
+      '<div class="hero-ctas">' +
+      '<a class="btn-hero-gold" href="#/map">🗺️ ' + esc(t('tMap')) + '</a>' +
+      '<a class="btn-hero-glass" href="#/program">✨ ' + esc(t('tProgram')) + '</a>' +
+      '</div></div></section>';
+
+    h += newsBox() + nowBox() + photoSpotlightHtml();
+
+    h += '<div class="grid">' + ['map', 'exhibitors', 'program', 'info', 'food', 'experiences', 'feedback'].map(function (k, idx) {
+      var cls = 'tile' + (k === 'map' ? ' featured' : '');
+      return '<a class="' + cls + '" style="--i:' + idx + '" href="#/' + k + '">' +
+        '<div class="tile-top"><span class="ico-wrap" aria-hidden="true">' + SVG_ICON[k] + '</span><span class="tile-arrow" aria-hidden="true">→</span></div>' +
+        '<div class="tile-text"><b>' + t(TITLE[k]) + '</b><span class="tile-desc">' + t(DESC[k]) + '</span></div></a>';
     }).join('') + '</div>';
     return h;
   }
@@ -187,7 +253,7 @@
   }
 
   function nowBox() {
-    var head = '<section class="panel now"><h2>⏱️ ' + t('nowTitle') + '</h2>';
+    var head = '<section class="panel now"><h2><span class="live-dot" aria-hidden="true"></span> ' + t('nowTitle') + '</h2>';
     var foot = '<a class="btn gold" href="#/program">' + t('seeProgram') + '</a></section>';
     var tn = tunisNow(), first = C.EVENT_DATES[0], last = C.EVENT_DATES[C.EVENT_DATES.length - 1];
     if (tn.date < first) return head + '<p class="msg">' + t('nowBefore') + '</p>' + foot;
@@ -220,18 +286,27 @@
 
   function confirmedMap() { var m = {}; visibleExhibitors().forEach(function (x) { m[x.stand_id] = x; }); return m; }
 
+  function photoBadgeSvg(z) {
+    var cx = z.x + z.w / 2, cy = z.y + z.h - 13;
+    return '<g class="photo-overlay" aria-hidden="true">' +
+      '<circle class="photo-badge-bg" cx="' + cx + '" cy="' + cy + '" r="8.5"/>' +
+      '<path class="photo-badge-ico" transform="translate(' + (cx - 4.8) + ',' + (cy - 4.5) + ') scale(0.4)" d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z M12 9a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/>' +
+      '</g>';
+  }
+
   function zonesHtml() {
-    var ex = confirmedMap(), f = S.mapCat !== 'all', sel = '';
+    var ex = confirmedMap(), f = S.mapCat !== 'all', sel = '', overlays = '';
     var out = ZONES.map(function (z) {
-      var e = ex[z.id], cls = 'zone' + (e ? ' occ' : '');
+      var e = ex[z.id], ps = isPhotoSpot(z.id), cls = 'zone' + (e ? ' occ' : '') + (ps ? ' photo' : '');
       if (f) cls += (e && e.category_fr === S.mapCat) ? ' match' : ' dim';
-      var label = z.id + (e ? ' – ' + loc(e, 'brand_name') : '');
+      var label = z.id + (e ? ' – ' + loc(e, 'brand_name') : (ps ? ' – ' + t('photoSpotTitle') : ''));
       var r = '<rect class="' + cls + (S.sel === z.id ? ' sel' : '') + '" data-zone="' + z.id + '" x="' + z.x + '" y="' + z.y + '" width="' + z.w + '" height="' + z.h +
         '" rx="1.2" tabindex="0" role="button" aria-label="' + esc(label) + '"><title>' + esc(label) + '</title></rect>';
+      if (ps) overlays += photoBadgeSvg(z);
       if (S.sel === z.id) { sel = r; return ''; }
       return r;
     }).join('');
-    return out + sel;                       // la zone sélectionnée est dessinée en dernier (au-dessus)
+    return out + sel + overlays;            // zone sélectionnée au-dessus, badges photo par-dessus sans bloquer le clic
   }
   function mapChips() {
     var base = visibleExhibitors();
@@ -239,24 +314,40 @@
   }
   function resultsHtml(q) {
     q = norm(q); if (!q) return '';
+    var hits = [];
+    var photoTerms = 'photo noel christmas instagram sl-05 sl-06 sl05 sl06 rkn taswir ركن تصوير عيد الميلاد انستغرام';
+    if (norm(photoTerms).indexOf(q) >= 0) {
+      hits.push('<button class="res" data-pick="SL-05"><b>📸 ' + esc(t('photoSpotTitle')) + '</b><span class="tag photo-tag">SL-05 / SL-06</span></button>');
+    }
     var list = sortByName(visibleExhibitors().filter(function (x) {
       return norm([x.brand_name_fr, x.brand_name_ar, x.category_fr, x.category_ar, x.stand_id].join(' ')).indexOf(q) >= 0;
     })).slice(0, 8);
-    if (!list.length) return '<div class="res none">' + t('noResult') + '</div>';
-    return list.map(function (x) {
-      return '<button class="res" data-pick="' + esc(x.stand_id) + '"><b>' + esc(loc(x, 'brand_name')) + '</b><span class="tag">' + esc(x.stand_id) + '</span></button>';
-    }).join('');
+    list.forEach(function (x) {
+      hits.push('<button class="res" data-pick="' + esc(x.stand_id) + '"><b>' + esc(loc(x, 'brand_name')) + '</b><span class="tag">' + esc(x.stand_id) + '</span></button>');
+    });
+    if (!hits.length) return '<div class="res none">' + t('noResult') + '</div>';
+    return hits.join('');
   }
   function standPanelHtml() {
     if (!S.sel || !zoneById[S.sel]) return '<p class="small hint">' + t('mapTap') + '</p>';
-    var z = zoneById[S.sel], e = confirmedMap()[S.sel], h = '<div class="panel standcard">';
+    var z = zoneById[S.sel], e = confirmedMap()[S.sel], ps = isPhotoSpot(z.id);
+    var h = '<div class="panel standcard' + (ps && !e ? ' photo-spot' : '') + '">';
     if (e) {
       var ig = safeUrl(e.instagram_url), web = safeUrl(e.website_url), d = loc(e, 'description');
-      h += '<div class="sc-head">' + logoBox(e, true) + '<div><h3>' + esc(loc(e, 'brand_name')) + '</h3><span class="tag">' + esc(z.id) + '</span></div></div>' +
+      h += '<div class="sc-head">' + logoBox(e, true) + '<div><h3>' + esc(loc(e, 'brand_name')) + '</h3><span class="tag">' + esc(z.id) + '</span>' +
+        (ps ? ' <span class="tag photo-tag">📸 ' + esc(t('photoSpotBadge')) + '</span>' : '') + '</div></div>' +
         (e.category_fr ? '<div class="kv"><span>' + t('category') + '</span><b>' + esc(loc(e, 'category')) + '</b></div>' : '') +
         (d ? '<p>' + esc(d) + '</p>' : '') +
         ((ig || web) ? '<div class="actions">' + (ig ? '<a class="btn sm" href="' + esc(ig) + '" target="_blank" rel="noopener">' + t('instagram') + '</a>' : '') +
           (web ? '<a class="btn sm" href="' + esc(web) + '" target="_blank" rel="noopener">' + t('website') + '</a>' : '') + '</div>' : '');
+    } else if (ps) {
+      var m = infoMap(), igInfo = m.instagram_url && norm(m.instagram_url.status) === 'confirmed' ? safeUrl(m.instagram_url.value_fr || m.instagram_url.value_ar) : '';
+      h += '<div class="sc-head"><div class="logo big photo-ico" aria-hidden="true">' + SVG_ICON.camera + '</div>' +
+        '<div><span class="badge b-photo">🎄 ' + esc(t('photoSpotBadge')) + '</span><h3>' + esc(t('photoSpotTitle')) + '</h3>' +
+        '<span class="tag photo-tag">' + esc(z.id) + '</span> <span class="small">' + esc(t(TYPE_KEY[z.type])) + '</span></div></div>' +
+        '<p>' + esc(t('photoSpotDesc')) + '</p>' +
+        '<div class="photo-tip">✨ ' + esc(t('photoSpotTip')) + '</div>' +
+        (igInfo ? '<div class="actions"><a class="btn sm navy" href="' + esc(igInfo) + '" target="_blank" rel="noopener">📸 @hannibalpark_sousse</a></div>' : '');
     } else {
       h += '<div class="sc-head"><div class="logo big"><span class="ph">?</span></div><div><h3>' + t('stand') + ' ' + esc(z.id) + '</h3><span class="small">' + t(TYPE_KEY[z.type]) + '</span></div></div><p class="muted">' + t('standSoon') + '</p>';
     }
@@ -264,13 +355,17 @@
   }
 
   function viewMap() {
-    var h = '<h2 class="vt">' + ICON.map + ' ' + t('tMap') + '</h2>' +
+    var h = vtHtml('map', esc(t('tMap'))) +
       '<div class="searchbox"><input id="mapSearch" class="search" type="search" placeholder="' + esc(t('mapSearch')) + '" value="' + esc(S.mapQ) + '" autocomplete="off"><div id="mapResults" class="results">' + resultsHtml(S.mapQ) + '</div></div>' +
       '<div class="chips" id="mapChips">' + mapChips() + '</div>' +
-      '<div class="zoombar"><button class="btn sm" data-act="zout" aria-label="' + t('zoomOut') + '">−</button><button class="btn sm" data-act="zin" aria-label="' + t('zoomIn') + '">+</button><button class="btn sm" data-act="zreset">' + t('zoomReset') + '</button><span class="small hint">' + t('mapHint') + '</span></div>' +
+      '<div class="map-toolbar">' +
+      '<div class="zoombar"><button class="btn sm" data-act="zout" aria-label="' + t('zoomOut') + '">−</button><button class="btn sm" data-act="zin" aria-label="' + t('zoomIn') + '">+</button><button class="btn sm" data-act="zreset">' + t('zoomReset') + '</button></div>' +
+      '<button class="photo-jump-btn" type="button" data-act="photospot">' + esc(t('photoSpotBtn')) + '</button>' +
+      '</div>' +
+      '<p class="small hint">' + t('mapHint') + '</p>' +
       '<div class="mapview" id="mapview" dir="ltr"><div class="mapstage" id="mapstage"><img src="assets/implantation-plan.png" alt="Plan du marché – Hannibal Christmas Market" draggable="false">' +
       '<svg class="zones" id="zones" viewBox="0 0 ' + VB[0] + ' ' + VB[1] + '" preserveAspectRatio="none">' + zonesHtml() + '</svg></div></div>' +
-      '<div class="legend"><span><i class="lg occ"></i>' + t('legendOcc') + '</span><span><i class="lg sel"></i>' + t('legendSel') + '</span><span><i class="lg"></i>' + t('legendFree') + '</span></div>' +
+      '<div class="legend"><span><i class="lg occ"></i>' + t('legendOcc') + '</span><span><i class="lg photo"></i>' + t('legendPhoto') + '</span><span><i class="lg sel"></i>' + t('legendSel') + '</span><span><i class="lg"></i>' + t('legendFree') + '</span></div>' +
       '<div id="standPanel">' + standPanelHtml() + '</div>';
     return h;
   }
@@ -288,18 +383,38 @@
     v.k = Math.max(1, Math.min(6, v.k));
     v.x = Math.min(0, Math.max(w - w * v.k, v.x)); v.y = Math.min(0, Math.max(h - h * v.k, v.y));
   }
-  function applyView() { var s = $('#mapstage'); if (!s) return; clampView(); s.style.transform = 'translate(' + S.view.x + 'px,' + S.view.y + 'px) scale(' + S.view.k + ')'; }
-  function zoomAt(cx, cy, nk) {
-    var v = S.view; nk = Math.max(1, Math.min(6, nk)); var r = nk / v.k;
-    v.x = cx - (cx - v.x) * r; v.y = cy - (cy - v.y) * r; v.k = nk; applyView();
+  function applyView(smooth) {
+    var s = $('#mapstage'); if (!s) return;
+    if (smooth) {
+      s.classList.add('anim');
+      clearTimeout(s._animT);
+      s._animT = setTimeout(function () { s.classList.remove('anim'); }, 380);
+    } else s.classList.remove('anim');
+    clampView();
+    s.style.transform = 'translate(' + S.view.x + 'px,' + S.view.y + 'px) scale(' + S.view.k + ')';
   }
-  function zoomBy(f) { var c = mv(); if (c) zoomAt(c.clientWidth / 2, c.clientHeight / 2, S.view.k * f); }
-  function resetView() { S.view = { k: 1, x: 0, y: 0 }; applyView(); }
+  function zoomAt(cx, cy, nk, smooth) {
+    var v = S.view; nk = Math.max(1, Math.min(6, nk)); var r = nk / v.k;
+    v.x = cx - (cx - v.x) * r; v.y = cy - (cy - v.y) * r; v.k = nk; applyView(smooth);
+  }
+  function zoomBy(f) { var c = mv(); if (c) zoomAt(c.clientWidth / 2, c.clientHeight / 2, S.view.k * f, true); }
+  function resetView() { S.view = { k: 1, x: 0, y: 0 }; applyView(true); }
   function focusZone(id, k) {
     var z = zoneById[id], c = mv(); if (!z || !c) return;
     var w = c.clientWidth, h = c.clientHeight, nk = k || 3;
     var cx = (z.x + z.w / 2) / VB[0] * w, cy = (z.y + z.h / 2) / VB[1] * h;
-    S.view = { k: nk, x: w / 2 - cx * nk, y: h / 2 - cy * nk }; applyView();
+    S.view = { k: nk, x: w / 2 - cx * nk, y: h / 2 - cy * nk }; applyView(true);
+  }
+  function focusPhotoArea() {
+    var z5 = zoneById['SL-05'], z6 = zoneById['SL-06'], c = mv();
+    S.sel = 'SL-05'; refreshMap();
+    if (z5 && z6 && c) {
+      var w = c.clientWidth, h = c.clientHeight, nk = 3.2;
+      var midX = ((z5.x + z5.w / 2) + (z6.x + z6.w / 2)) / 2 / VB[0] * w;
+      var midY = ((z5.y + z5.h / 2) + (z6.y + z6.h / 2)) / 2 / VB[1] * h;
+      S.view = { k: nk, x: w / 2 - midX * nk, y: h / 2 - midY * nk }; applyView(true);
+    }
+    var p = $('#standPanel'); if (p && p.scrollIntoView) p.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
   function selectZone(id, auto) {
     if (!zoneById[id]) return;
@@ -324,13 +439,13 @@
       if (n === 2) {
         p.x = e.clientX; p.y = e.clientY;
         var m = ptrMid(), r = c.getBoundingClientRect();
-        if (P.startDist > 0) zoomAt(m.x - r.left, m.y - r.top, P.startK * ptrDist() / P.startDist);
+        if (P.startDist > 0) zoomAt(m.x - r.left, m.y - r.top, P.startK * ptrDist() / P.startDist, false);
         return;
       }
       if (!P.moved && Math.hypot(e.clientX - P.start.x, e.clientY - P.start.y) < 6) return;
       P.moved = true;
       try { if (!c.hasPointerCapture(e.pointerId)) c.setPointerCapture(e.pointerId); } catch (err) {}
-      S.view.x += e.clientX - p.x; S.view.y += e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; applyView();
+      S.view.x += e.clientX - p.x; S.view.y += e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; applyView(false);
     });
     var up = function (e) {
       if (!P.ptrs[e.pointerId]) return;
@@ -341,14 +456,14 @@
     c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
     c.addEventListener('wheel', function (e) {
       e.preventDefault(); var r = c.getBoundingClientRect();
-      zoomAt(e.clientX - r.left, e.clientY - r.top, S.view.k * (e.deltaY < 0 ? 1.2 : 1 / 1.2));
+      zoomAt(e.clientX - r.left, e.clientY - r.top, S.view.k * (e.deltaY < 0 ? 1.2 : 1 / 1.2), false);
     }, { passive: false });
-    if (S.focusPending && S.sel) { S.focusPending = false; focusZone(S.sel, 3); } else applyView();
+    if (S.focusPending && S.sel) { S.focusPending = false; focusZone(S.sel, 3); } else applyView(false);
   }
 
   function viewExhibitors(foodOnly) {
-    var h = '<h2 class="vt">' + ICON[foodOnly ? 'food' : 'exhibitors'] + ' ' + t(foodOnly ? 'tFood' : 'tExhibitors') + '</h2>';
-    if (failed('exhibitors')) return h + errBox('exhibitors');
+    var h = vtHtml(foodOnly ? 'food' : 'exhibitors', esc(t(foodOnly ? 'tFood' : 'tExhibitors')));
+    if (failed('exhibitors')) return h + errBox();
     var base = visibleExhibitors();
     if (foodOnly) base = base.filter(function (x) { return C.FOOD_CATEGORIES.indexOf(x.category_fr) >= 0; });
     if (!base.length) return h + '<div class="empty">' + t(foodOnly ? 'noFood' : 'noExhibitors') + '</div>';
@@ -380,8 +495,8 @@
   }
 
   function viewProgram() {
-    var h = '<h2 class="vt">' + ICON.program + ' ' + t('tProgram') + '</h2>';
-    if (failed('planning')) return h + errBox('planning');
+    var h = vtHtml('program', esc(t('tProgram')));
+    if (failed('planning')) return h + errBox();
     var today = tunisNow().date;
     if (!S.day) S.day = C.EVENT_DATES.indexOf(today) >= 0 ? today : C.EVENT_DATES[0];
     h += '<div class="tabs" role="tablist">' + C.EVENT_DATES.map(function (d) {
@@ -404,8 +519,15 @@
   }
 
   function viewExperiences() {
-    var h = '<h2 class="vt">' + ICON.experiences + ' ' + t('tExperiences') + '</h2>';
-    if (failed('experiences')) return h + errBox('experiences');
+    var h = vtHtml('experiences', esc(t('tExperiences')));
+    h += '<div class="event photo-exp">' +
+      '<div class="etop"><time>📸 SL-05 &amp; SL-06</time><span class="badge b-photo">🎄 ' + esc(t('photoSpotBadge')) + '</span></div>' +
+      '<b>' + esc(t('photoSpotTitle')) + '</b>' +
+      '<div class="small">📍 ' + esc(t('photoSpotSub')) + '</div>' +
+      '<div>' + esc(t('photoSpotDesc')) + '</div>' +
+      '<div class="actions" style="justify-content:flex-start;margin-top:10px"><a class="btn sm gold" href="#/map/SL-05">🗺️ ' + esc(t('seeOnMap')) + '</a></div>' +
+      '</div>';
+    if (failed('experiences')) return h + errBox();
     var items = visibleExperiences().sort(function (a, b) { return (a.date + (a.start_time || '')).localeCompare(b.date + (b.start_time || '')); });
     if (!items.length) return h + '<div class="empty">' + t('noExperiences') + '</div>';
     return h + items.map(function (a) {
@@ -431,8 +553,8 @@
     return out;
   }
   function viewInfo() {
-    var h = '<h2 class="vt">' + ICON.info + ' ' + t('tInfo') + '</h2>';
-    if (failed('information')) return h + errBox('information');
+    var h = vtHtml('info', esc(t('tInfo')));
+    if (failed('information')) return h + errBox();
     var m = infoMap();
     var line = function (label, key, strong) {
       var v = infoVal(m, key);
@@ -449,7 +571,7 @@
   }
 
   function viewFeedback() {
-    var h = '<h2 class="vt">' + ICON.feedback + ' ' + t('tFeedback') + '</h2><p>' + t('feedbackIntro') + '</p>';
+    var h = vtHtml('feedback', esc(t('tFeedback'))) + '<p>' + t('feedbackIntro') + '</p>';
     var f = safeUrl(C.FEEDBACK_FORM_URL);
     if (f) {
       var emb = f + (f.indexOf('?') >= 0 ? '&' : '?') + 'embedded=true';
@@ -505,15 +627,16 @@
     wireImages(v);
     if (r === 'map') initMap();
     chrome();
-    if (mode === true) window.scrollTo(0, 0);
+    if (mode === true) try { window.scrollTo({ top: 0, behavior: 'auto' }); } catch (e) { window.scrollTo(0, 0); }
   }
   function chrome() {
     document.documentElement.lang = S.lang; document.documentElement.dir = S.lang === 'ar' ? 'rtl' : 'ltr';
     document.title = t('pageTitle');
     $('#btnFr').setAttribute('aria-pressed', S.lang === 'fr'); $('#btnAr').setAttribute('aria-pressed', S.lang === 'ar');
     $('#btnFr').classList.toggle('on', S.lang === 'fr'); $('#btnAr').classList.toggle('on', S.lang === 'ar');
-    var home = S.route === 'home', back = $('#btnBack');
-    back.classList.toggle('invisible', home); back.textContent = (S.lang === 'ar' ? '→ ' : '← ') + t('back');
+    var home = S.route === 'home', back = $('#btnBack'), tb = $('#topbar');
+    if (tb) tb.classList.toggle('subpage', !home);
+    back.classList.toggle('hidden', home); back.textContent = (S.lang === 'ar' ? '→ ' : '← ') + t('back');
     $('#btnRefresh').setAttribute('aria-label', t('refresh')); $('#btnRefresh').title = t('refresh');
     var contacts = C.FALLBACK_CONTACTS, m = infoMap(), c2 = ['contact_1', 'contact_2', 'contact_3'].map(function (k) { return m[k] && norm(m[k].status) === 'confirmed' ? (m[k].value_fr || m[k].value_ar) : ''; }).filter(Boolean);
     if (c2.length) contacts = c2;
@@ -521,6 +644,64 @@
     $('#footer').innerHTML = '<b>HANNIBAL PARK · SOUSSE</b><p>' + t('footerDates') + '</p><p>' + t('footerCall') + '<br>' +
       contacts.map(function (n) { return '<a href="tel:' + esc(n.replace(/[^\d+]/g, '')) + '" dir="ltr">' + esc(n) + '</a>'; }).join(' · ') + '</p>' +
       (upd ? '<small>' + esc(upd) + '</small>' : '');
+
+    var bn = $('#bottomNav');
+    if (bn) {
+      var items = [
+        ['home', '#/','navHome'],
+        ['map', '#/map', 'navMap'],
+        ['exhibitors', '#/exhibitors', 'navExhibitors'],
+        ['program', '#/program', 'navProgram'],
+        ['info', '#/info', 'navInfo']
+      ];
+      bn.innerHTML = items.map(function (it) {
+        var on = S.route === it[0] || (it[0] === 'exhibitors' && S.route === 'food');
+        return '<a class="bnav-item' + (on ? ' on' : '') + '" href="' + it[1] + '">' + SVG_ICON[it[0]] + '<span>' + esc(t(it[2])) + '</span></a>';
+      }).join('');
+    }
+  }
+
+  /* ---------- neige ambiante légère (canvas) ---------- */
+  function initSnow() {
+    var cv = $('#snowCanvas'); if (!cv || !cv.getContext) return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var ctx = cv.getContext('2d'), flakes = [], w = 0, h = 0, raf = 0;
+    function resize() {
+      w = cv.width = window.innerWidth;
+      h = cv.height = window.innerHeight;
+      var target = w < 640 ? 22 : 38;
+      while (flakes.length < target) {
+        flakes.push({
+          x: Math.random() * w, y: Math.random() * h,
+          r: 1.2 + Math.random() * 2.4,
+          vy: 0.35 + Math.random() * 0.7,
+          vx: (Math.random() - 0.5) * 0.4,
+          gold: Math.random() < 0.38,
+          a: 0.28 + Math.random() * 0.48
+        });
+      }
+      if (flakes.length > target) flakes.length = target;
+    }
+    function tick() {
+      if (!document.hidden) {
+        ctx.clearRect(0, 0, w, h);
+        for (var i = 0; i < flakes.length; i++) {
+          var f = flakes[i];
+          f.y += f.vy; f.x += f.vx + Math.sin(f.y * 0.015) * 0.25;
+          if (f.y > h + 6) { f.y = -6; f.x = Math.random() * w; }
+          if (f.x > w + 6) f.x = -6; else if (f.x < -6) f.x = w + 6;
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+          ctx.fillStyle = f.gold ? 'rgba(233,195,106,' + f.a + ')' : 'rgba(255,255,255,' + f.a + ')';
+          ctx.fill();
+        }
+      }
+      raf = requestAnimationFrame(tick);
+    }
+    resize();
+    window.addEventListener('resize', resize);
+    raf = requestAnimationFrame(tick);
+    return raf;
   }
 
   /* ---------- navigation ---------- */
@@ -540,7 +721,7 @@
     var el = e.target.closest('[data-act],[data-stand],[data-day],[data-cat],[data-mapcat],[data-zone],[data-pick],#btnFr,#btnAr,#btnRefresh'); if (!el) return;
     if (el.id === 'btnFr') return setLang('fr');
     if (el.id === 'btnAr') return setLang('ar');
-    if (el.id === 'btnRefresh') return void refresh();
+    if (el.id === 'btnRefresh') return void refresh(true);
     if (el.dataset.zone) { if (S.justPanned) return; return selectZone(el.dataset.zone, false); }
     if (el.dataset.pick) { S.mapQ = ''; var si = $('#mapSearch'); if (si) si.value = ''; return selectZone(el.dataset.pick, true); }
     if (el.dataset.mapcat) { S.mapCat = el.dataset.mapcat; return refreshMap(); }
@@ -548,11 +729,12 @@
     if (el.dataset.day) { S.day = el.dataset.day; Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) { b.classList.toggle('on', b.dataset.day === S.day); }); $('#events').innerHTML = eventsHtml(); return wireImages($('#events')); }
     if (el.dataset.cat) { S.cat = el.dataset.cat; $('#chips').innerHTML = chipsHtml(visibleExhibitors()); $('#exList').innerHTML = exListHtml(visibleExhibitors(), false); return wireImages($('#exList')); }
     var a = el.dataset.act;
-    if (a === 'retry') return void refresh();
+    if (a === 'retry') return void refresh(true);
     if (a === 'close') return closeModal();
     if (a === 'zin') return zoomBy(1.5);
     if (a === 'zout') return zoomBy(1 / 1.5);
     if (a === 'zreset') return resetView();
+    if (a === 'photospot') return focusPhotoArea();
     if (a === 'mapback') { S.sel = null; resetView(); return refreshMap(); }
   });
   document.addEventListener('input', function (e) {
@@ -568,10 +750,11 @@
   });
   $('#modal').addEventListener('click', function (e) { if (e.target.id === 'modal') closeModal(); });
   window.addEventListener('hashchange', route);
-  window.addEventListener('resize', function () { applyView(); });
+  window.addEventListener('resize', function () { applyView(false); });
 
   /* ---------- démarrage ---------- */
   window.__HCM__ = { S: S, parseCSV: parseCSV, refresh: refresh, render: render, zoneById: zoneById };   // utile pour les tests
+  initSnow();
   route();
   refresh();
   setInterval(function () { if (!document.hidden) refresh(); }, Math.max(2, C.REFRESH_MINUTES) * 60000);

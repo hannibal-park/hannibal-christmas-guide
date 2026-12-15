@@ -3,18 +3,24 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#102544">
+<meta name="theme-color" content="#0b1d36">
 <title>Hannibal Christmas Market – Digital Guide</title>
 <meta name="description" content="Hannibal Christmas Market, 24–27 décembre 2026 à Hannibal Park Sousse : plan, exposants, programme et infos pratiques. One Scan. Everything You Need.">
 <link rel="icon" href="assets/logo-hannibal-park.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<header class="topbar">
-  <button id="btnBack" class="back invisible" type="button" onclick="location.hash='#/'">← Accueil</button>
+<canvas id="snowCanvas" class="snow-canvas" aria-hidden="true"></canvas>
+
+<header class="topbar" id="topbar">
+  <button id="btnBack" class="back hidden" type="button" onclick="location.hash='#/'">← Accueil</button>
+  <a class="topbar-brand" href="#/" aria-label="Hannibal Christmas Market">
+    <span class="topbar-dot" aria-hidden="true"></span>
+    <span>HANNIBAL PARK</span>
+  </a>
   <div class="spacer"></div>
   <button id="btnRefresh" class="icon-btn" type="button" aria-label="Actualiser" title="Actualiser">⟳</button>
   <div class="lang" role="group" aria-label="Langue / اللغة">
@@ -28,6 +34,8 @@
 </main>
 
 <footer id="footer" class="footer"></footer>
+<nav id="bottomNav" class="bottom-nav" aria-label="Navigation rapide"></nav>
+<div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 <div id="modal" class="modal hidden" role="dialog" aria-modal="true"></div>
 
 <script src="js/config.js"></script>
