@@ -767,8 +767,9 @@
       .sort(function (a, b) { return (toMin(a.start_time) == null ? 9999 : toMin(a.start_time)) - (toMin(b.start_time) == null ? 9999 : toMin(b.start_time)); });
     if (!items.length) return '<div class="empty">' + t('noProgram') + '</div>';
     return items.map(function (a) {
-      var tm = hhmm(a.start_time) + (hhmm(a.end_time) ? ' – ' + hhmm(a.end_time) : ''), img = safeUrl(a.image_url);
-      return '<div class="event' + (a._st === 'cancelled' ? ' cancelled' : '') + '"><div class="etop"><time>' + SVG_ICON.clock + ' ' + esc(tm) + '</time>' + badge(a._st) + '</div>' +
+      var tm = hhmm(a.start_time) + (hhmm(a.end_time) ? ' – ' + hhmm(a.end_time) : ''), img = safeUrl(a.image_url), b = badge(a._st);
+      var top = (tm || b) ? '<div class="etop">' + (tm ? '<time>' + SVG_ICON.clock + ' ' + esc(tm) + '</time>' : '<span></span>') + b + '</div>' : '';
+      return '<div class="event' + (a._st === 'cancelled' ? ' cancelled' : '') + '">' + top +
         '<b>' + esc(loc(a, 'activity')) + '</b>' +
         (loc(a, 'location') ? '<div class="small meta-row">' + SVG_ICON.pin + ' ' + esc(loc(a, 'location')) + '</div>' : '') +
         (loc(a, 'description') ? '<div>' + esc(loc(a, 'description')) + '</div>' : '') +
@@ -792,8 +793,9 @@
     var items = visibleExperiences().sort(function (a, b) { return (a.date + (a.start_time || '')).localeCompare(b.date + (b.start_time || '')); });
     if (!items.length) return h + '<div class="empty">' + t('noExperiences') + '</div>';
     return h + items.map(function (a) {
-      var img = safeUrl(a.image_url), when = [a.date ? dayLabel(a.date) : '', hhmm(a.start_time) + (hhmm(a.end_time) ? ' – ' + hhmm(a.end_time) : '')].filter(Boolean).join(' · ');
-      return '<div class="event' + (a._st === 'cancelled' ? ' cancelled' : '') + '"><div class="etop"><time>' + SVG_ICON.clock + ' ' + esc(when) + '</time>' + badge(a._st) + '</div>' +
+      var img = safeUrl(a.image_url), when = [a.date ? dayLabel(a.date) : '', hhmm(a.start_time) + (hhmm(a.end_time) ? ' – ' + hhmm(a.end_time) : '')].filter(Boolean).join(' · '), b = badge(a._st);
+      var top = (when || b) ? '<div class="etop">' + (when ? '<time>' + esc(when) + '</time>' : '<span></span>') + b + '</div>' : '';
+      return '<div class="event' + (a._st === 'cancelled' ? ' cancelled' : '') + '">' + top +
         '<b>' + esc(loc(a, 'title')) + '</b>' + (a.location ? '<div class="small meta-row">' + SVG_ICON.pin + ' ' + esc(a.location) + '</div>' : '') +
         (loc(a, 'description') ? '<div>' + esc(loc(a, 'description')) + '</div>' : '') +
         (img ? '<img class="eimg" src="' + esc(img) + '" alt="" loading="lazy" data-fb="1">' : '') + '</div>';
