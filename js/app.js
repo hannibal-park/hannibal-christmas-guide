@@ -214,7 +214,11 @@
     search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>',
     sparkles: '<svg viewBox="0 0 24 24"><path d="m12 3 1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9Z"/><path d="M5 17l.8 1.8L7.5 19.5l-1.7.7L5 22l-.8-1.8-1.7-.7 1.7-.7Z"/><path d="M19 15l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6Z"/></svg>',
     download: '<svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',
-    copy: '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>'
+    copy: '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+    instagram: '<svg viewBox="0 0 24 24"><path d="M7.8 2h8.4A5.8 5.8 0 0 1 22 7.8v8.4a5.8 5.8 0 0 1-5.8 5.8H7.8A5.8 5.8 0 0 1 2 16.2V7.8A5.8 5.8 0 0 1 7.8 2m-.2 2A3.6 3.6 0 0 0 4 7.6v8.8C4 18.39 5.61 20 7.6 20h8.8a3.6 3.6 0 0 0 3.6-3.6V7.6C20 5.61 18.39 4 16.4 4H7.6m9.65 1.5a1.25 1.25 0 0 1 1.25 1.25A1.25 1.25 0 0 1 17.25 8 1.25 1.25 0 0 1 16 6.75a1.25 1.25 0 0 1 1.25-1.25M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3Z"/></svg>',
+    facebook: '<svg viewBox="0 0 24 24"><path d="M14 13.5h2.5l1-4H14v-2c0-1.03 0-2 2-2h1.5V2.14c-.326-.043-1.557-.14-2.857-.14C11.928 2 10 3.657 10 6.7v2.8H7v4h3V22h4v-8.5Z"/></svg>',
+    tiktok: '<svg viewBox="0 0 24 24"><path d="M16.6 5.82s.51.5 0 0A4.28 4.28 0 0 1 15.54 3h-3.09v12.4a2.59 2.59 0 0 1-2.59 2.5c-1.42 0-2.6-1.16-2.6-2.6 0-1.72 1.66-3.01 3.37-2.48V9.66c-3.45-.46-6.47 2.22-6.47 5.64 0 3.33 2.76 5.7 5.69 5.7 3.14 0 5.69-2.55 5.69-5.7V9.01a7.35 7.35 0 0 0 4.3 1.38V7.3s-1.88.09-3.24-1.48Z"/></svg>',
+    globe: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="3" y1="12" x2="21" y2="12"/><path d="M12 3a14 14 0 0 1 4 9 14 14 0 0 1-4 9 14 14 0 0 1-4-9 14 14 0 0 1 4-9Z"/></svg>'
   };
 
   var TILE_TONE = { map: '', exhibitors: '', program: 'tone-gold', info: 'tone-navy', food: 'tone-pine', experiences: '', feedback: 'tone-gold' };
@@ -534,8 +538,8 @@
         (e.category_fr ? '<div class="kv"><span>' + t('category') + '</span><b>' + esc(loc(e, 'category')) + '</b></div>' : '') +
         (d ? '<p>' + esc(d) + '</p>' : '') +
         '<div class="actions">' +
-        (ig ? '<a class="btn sm" href="' + esc(ig) + '" target="_blank" rel="noopener">' + t('instagram') + '</a>' : '') +
-        (web ? '<a class="btn sm" href="' + esc(web) + '" target="_blank" rel="noopener">' + t('website') + '</a>' : '') +
+        (ig ? '<a class="soc-btn ig" href="' + esc(ig) + '" target="_blank" rel="noopener">' + SVG_ICON.instagram + ' ' + t('instagram') + '</a>' : '') +
+        (web ? '<a class="soc-btn web" href="' + esc(web) + '" target="_blank" rel="noopener">' + SVG_ICON.globe + ' ' + t('website') + '</a>' : '') +
         '<button class="btn sm" type="button" data-fav="' + esc(k) + '">' + (fav ? '♥ ' : '♡ ') + esc(t(fav ? 'favRemove' : 'favAdd')) + '</button>' +
         '<button class="btn sm" type="button" data-share="' + esc(name) + '" data-sharehash="#/map/' + esc(z.id) + '">' + SVG_ICON.share + ' ' + esc(t('shareBtn')) + '</button>' +
         '</div>';
@@ -547,7 +551,7 @@
         '<p>' + esc(t('photoSpotDesc')) + '</p>' +
         '<div class="photo-tip">✨ ' + esc(t('photoSpotTip')) + '</div>' +
         '<div class="actions">' +
-        (igInfo ? '<a class="btn sm navy" href="' + esc(igInfo) + '" target="_blank" rel="noopener">📸 @hannibalpark_sousse</a>' : '') +
+        (igInfo ? '<a class="soc-btn ig" href="' + esc(igInfo) + '" target="_blank" rel="noopener">' + SVG_ICON.instagram + ' @hannibalpark_sousse</a>' : '') +
         '<button class="btn sm" type="button" data-copy="@hannibalpark_sousse #HannibalChristmasMarket #Sousse #NoelTunisie">' + SVG_ICON.copy + ' ' + esc(t('copyTagsBtn')) + '</button>' +
         '<button class="btn sm" type="button" data-share="' + esc(t('photoSpotTitle')) + '" data-sharehash="#/map/' + esc(z.id) + '">' + SVG_ICON.share + ' ' + esc(t('shareBtn')) + '</button>' +
         '</div>';
@@ -809,9 +813,10 @@
   }
   function socialLinks(m) {
     var out = '';
-    [['instagram_url', 'Instagram'], ['facebook_url', 'Facebook'], ['tiktok_url', 'TikTok']].forEach(function (p) {
+    [['instagram_url', 'Instagram', 'instagram', 'ig'], ['facebook_url', 'Facebook', 'facebook', 'fb'], ['tiktok_url', 'TikTok', 'tiktok', 'tt']].forEach(function (p) {
       var x = m[p[0]]; if (!x || norm(x.status) !== 'confirmed') return;
-      var u = safeUrl(x.value_fr || x.value_ar); if (u) out += '<a class="btn sm" href="' + esc(u) + '" target="_blank" rel="noopener">' + p[1] + '</a> ';
+      var u = safeUrl(x.value_fr || x.value_ar);
+      if (u) out += '<a class="soc-btn ' + p[3] + '" href="' + esc(u) + '" target="_blank" rel="noopener">' + SVG_ICON[p[2]] + '<span>' + p[1] + '</span></a>';
     });
     return out;
   }
@@ -961,8 +966,8 @@
       (d ? '<p>' + esc(d) + '</p>' : '') +
       (x._park ? '<div class="photo-tip">🎡 ' + esc(t('parkLocationNote')) + '</div>' : '') +
       '<div class="actions">' +
-      (ig ? '<a class="btn sm" href="' + esc(ig) + '" target="_blank" rel="noopener">' + t('instagram') + '</a>' : '') +
-      (web ? '<a class="btn sm" href="' + esc(web) + '" target="_blank" rel="noopener">' + t('website') + '</a>' : '') +
+      (ig ? '<a class="soc-btn ig" href="' + esc(ig) + '" target="_blank" rel="noopener">' + SVG_ICON.instagram + ' ' + t('instagram') + '</a>' : '') +
+      (web ? '<a class="soc-btn web" href="' + esc(web) + '" target="_blank" rel="noopener">' + SVG_ICON.globe + ' ' + t('website') + '</a>' : '') +
       '<button class="btn sm" type="button" data-fav="' + esc(k) + '">' + (fav ? '♥ ' : '♡ ') + esc(t(fav ? 'favRemove' : 'favAdd')) + '</button>' +
       '<button class="btn sm" type="button" data-share="' + esc(name) + '" data-sharehash="' + esc(shareHash) + '">' + SVG_ICON.share + ' ' + esc(t('shareBtn')) + '</button>' +
       primaryCta + '</div></div>';
@@ -1012,10 +1017,26 @@
     $('#btnRefresh').setAttribute('aria-label', t('refresh')); $('#btnRefresh').title = t('refresh');
     var contacts = C.FALLBACK_CONTACTS, m = infoMap(), c2 = ['contact_1', 'contact_2', 'contact_3'].map(function (k) { return m[k] && norm(m[k].status) === 'confirmed' ? (m[k].value_fr || m[k].value_ar) : ''; }).filter(Boolean);
     if (c2.length) contacts = c2;
+    var soc = socialLinks(m);
+    var maps = m.google_maps_url && norm(m.google_maps_url.status) === 'confirmed' ? safeUrl(m.google_maps_url.value_fr || m.google_maps_url.value_ar) : '';
     var upd = S.updatedAt ? t('updatedAt') + ' ' + S.updatedAt.toLocaleTimeString(t('locale'), { hour: '2-digit', minute: '2-digit', timeZone: C.TIMEZONE }) : '';
-    $('#footer').innerHTML = '<b>HANNIBAL PARK · SOUSSE</b><p>' + t('footerDates') + '</p><p>' + t('footerCall') + '<br>' +
-      contacts.map(function (n) { return '<a href="tel:' + esc(n.replace(/[^\d+]/g, '')) + '" dir="ltr">' + esc(n) + '</a>'; }).join(' · ') + '</p>' +
-      (upd ? '<small>' + esc(upd) + '</small>' : '');
+    var navLinks = [['map', 'tMap'], ['exhibitors', 'tExhibitors'], ['program', 'tProgram'], ['info', 'tInfo'], ['feedback', 'tFeedback']].map(function (it) {
+      return '<a href="#/' + it[0] + '">' + esc(t(it[1])) + '</a>';
+    }).join('');
+    $('#footer').innerHTML = '<div class="ft-inner">' +
+      '<div class="ft-brand">' +
+      '<div class="ft-logo"><img src="assets/logo-hannibal-park.png" alt="Hannibal Park" loading="lazy"></div>' +
+      '<div class="ft-brand-txt"><b>HANNIBAL PARK · SOUSSE</b><span>' + esc(t('footerDates')) + '</span></div>' +
+      '</div>' +
+      '<p class="ft-slogan" dir="ltr">' + esc(t('slogan')) + '</p>' +
+      '<nav class="ft-nav" aria-label="Footer">' + navLinks + '</nav>' +
+      (soc ? '<div class="ft-socials">' + soc + '</div>' : '') +
+      '<div class="ft-phones">' +
+      contacts.map(function (n) { return '<a class="ft-phone" href="tel:' + esc(n.replace(/[^\d+]/g, '')) + '" dir="ltr">' + SVG_ICON.phone + '<span>' + esc(n) + '</span></a>'; }).join('') +
+      (maps ? '<a class="ft-phone" href="' + esc(maps) + '" target="_blank" rel="noopener">' + SVG_ICON.compass + '<span>' + esc(t('route')) + '</span></a>' : '') +
+      '</div>' +
+      '<div class="ft-meta"><span>© 2026 Hannibal Park Sousse</span>' + (upd ? '<span>' + esc(upd) + '</span>' : '') + '</div>' +
+      '</div>';
 
     var bn = $('#bottomNav');
     if (bn) {
