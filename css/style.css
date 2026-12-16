@@ -950,6 +950,83 @@ iframe.form{width:100%;height:760px;border:1px solid var(--line);border-radius:1
   animation:cardUp .25s ease;
 }
 
+/* ---------- Pack WOW : Recherche globale, Magie, Shimmer, Install PWA ---------- */
+.magic-btn{
+  position:absolute;top:24px;inset-inline-end:14px;z-index:4;
+  border:1px solid rgba(233,195,106,.65);
+  background:rgba(11,29,54,.48);backdrop-filter:blur(8px);
+  color:var(--gold-bright);border-radius:999px;
+  padding:6px 11px;font:inherit;font-size:11.5px;font-weight:700;
+  display:inline-flex;align-items:center;gap:5px;cursor:pointer;
+  transition:transform .16s,background .16s;
+}
+.magic-btn svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2}
+.magic-btn:active{transform:scale(.93)}
+
+.home-search-wrap{margin:14px 0 4px}
+.home-search-box{position:relative}
+.home-search-box .search{margin-bottom:6px;padding-inline-start:42px}
+.home-search-ico{
+  position:absolute;top:15px;inset-inline-start:14px;
+  color:var(--red);pointer-events:none;display:grid;place-items:center;
+}
+.home-search-ico svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:2.1}
+.home-results{display:grid;gap:6px;margin-bottom:10px}
+.hres{
+  display:flex;justify-content:space-between;align-items:center;gap:10px;
+  width:100%;text-align:start;font:inherit;cursor:pointer;
+  background:#fff;border:1px solid var(--line);border-radius:14px;
+  padding:11px 14px;min-height:48px;box-shadow:var(--shadow-sm);
+  transition:transform .15s,border-color .15s;
+}
+.hres:active{transform:scale(.99)}
+@media(hover:hover){.hres:hover{border-color:var(--red)}}
+.hres-main{min-width:0;flex:1}
+.hres-main b{display:block;color:var(--navy);font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hres-main span{display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hres-type{
+  flex:0 0 auto;font-size:11px;font-weight:800;border-radius:999px;padding:3px 9px;
+  background:#fdf0f1;color:var(--red);border:1px solid rgba(155,27,48,.22);
+}
+.hres-type.park{background:#eef3fa;color:var(--navy);border-color:rgba(16,37,68,.2)}
+.hres-type.prog{background:#fff7dc;color:#8a5d07;border-color:rgba(233,195,106,.6)}
+.hres-type.exp{background:#eefaf3;color:var(--pine);border-color:rgba(22,101,70,.25)}
+
+.fav-map-bar{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  background:linear-gradient(135deg,#fff5f6,#fffaf0);
+  border:1.5px solid rgba(155,27,48,.28);border-radius:14px;
+  padding:10px 14px;margin:0 0 12px;
+}
+
+.install-bar{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  margin:12px 0;padding:12px 15px;border-radius:var(--r-md);
+  background:linear-gradient(135deg,#fffaf0,#fff3e0);
+  border:1.5px solid rgba(233,195,106,.75);box-shadow:var(--shadow-sm);
+}
+.install-info{display:flex;align-items:center;gap:11px;flex:1 1 200px;min-width:0}
+.install-ico{
+  width:40px;height:40px;flex:0 0 40px;border-radius:12px;
+  background:linear-gradient(135deg,var(--red),var(--red-dark));color:var(--gold-bright);
+  display:grid;place-items:center;
+}
+.install-ico svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2}
+.install-info b{display:block;font-size:14px;color:var(--navy)}
+.install-info span{display:block;font-size:12px;color:var(--muted)}
+.install-actions{display:flex;align-items:center;gap:6px}
+.install-close{width:34px;height:34px;border-radius:50%;border:0;background:#efe6d8;color:var(--navy);font-size:18px;cursor:pointer}
+.install-ios{width:100%;font-size:12.5px;color:var(--navy);background:#fff;border:1px dashed var(--gold-deep);border-radius:10px;padding:8px 10px}
+
+.skel-list{display:grid;gap:10px;margin:10px 0}
+.skel-card{
+  height:74px;border-radius:16px;border:1px solid var(--line);
+  background:linear-gradient(90deg,#f7f1e6 25%,#fffaf2 50%,#f7f1e6 75%);
+  background-size:200% 100%;
+  animation:shimmer 1.3s ease-in-out infinite;
+}
+@keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+
 /* ---------- Responsive Desktop ---------- */
 @media(min-width:740px){
   body{padding-bottom:0}

@@ -9,13 +9,14 @@
   var S = {
     lang: 'fr', route: 'home', param: '',
     data: {}, err: {}, loading: false, loaded: false, updatedAt: null,
-    day: null, q: '', cat: 'all', loc: 'all', sel: null, mapCat: 'all', mapQ: '', mapFs: false,
+    day: null, q: '', homeQ: '', cat: 'all', loc: 'all', sel: null, mapCat: 'all', mapQ: '', mapFs: false,
     view: { k: 1, x: 0, y: 0 }, focusPending: false, justPanned: false,
-    favs: [],
+    favs: [], instPrompt: null, instDismissed: false, instIosOpen: false,
     fb: { tab: 'quick', rating: 0, highlight: '', comment: '', sending: false, sent: false, err: '' }
   };
   try { var saved = localStorage.getItem('hcm_lang'); if (saved === 'fr' || saved === 'ar') S.lang = saved; } catch (e) {}
   try { var sf = JSON.parse(localStorage.getItem('hcm_favs') || '[]'); if (Array.isArray(sf)) S.favs = sf.map(String); } catch (e) {}
+  try { S.instDismissed = localStorage.getItem('hcm_inst_off') === '1'; } catch (e) {}
 
   /* ---------- utilitaires ---------- */
   var t = function (k) { return (I[S.lang] && I[S.lang][k]) || I.fr[k] || k; };
@@ -209,7 +210,11 @@
     share: '<svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.6" y1="13.5" x2="15.4" y2="17.5"/><line x1="15.4" y1="6.5" x2="8.6" y2="10.5"/></svg>',
     heart: '<svg viewBox="0 0 24 24"><path d="M12 21s-7-4.5-9.3-8.7C.9 8.9 2.7 4.8 6.5 4.2c2.2-.3 4.3.7 5.5 2.4 1.2-1.7 3.3-2.7 5.5-2.4 3.8.6 5.6 4.7 3.8 8.1C19 16.5 12 21 12 21Z"/></svg>',
     expand: '<svg viewBox="0 0 24 24"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>',
-    park: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><line x1="12" y1="3" x2="12" y2="10"/><line x1="4.2" y1="16.5" x2="10.3" y2="13"/><line x1="19.8" y1="16.5" x2="13.7" y2="13"/><path d="M8 21h8"/></svg>'
+    park: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><line x1="12" y1="3" x2="12" y2="10"/><line x1="4.2" y1="16.5" x2="10.3" y2="13"/><line x1="19.8" y1="16.5" x2="13.7" y2="13"/><path d="M8 21h8"/></svg>',
+    search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>',
+    sparkles: '<svg viewBox="0 0 24 24"><path d="m12 3 1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9Z"/><path d="M5 17l.8 1.8L7.5 19.5l-1.7.7L5 22l-.8-1.8-1.7-.7 1.7-.7Z"/><path d="M19 15l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6Z"/></svg>',
+    download: '<svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',
+    copy: '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>'
   };
 
   var TILE_TONE = { map: '', exhibitors: '', program: 'tone-gold', info: 'tone-navy', food: 'tone-pine', experiences: '', feedback: 'tone-gold' };
@@ -307,6 +312,69 @@
       '</section>';
   }
 
+  function skelHtml(n) {
+    var s = '';
+    for (var i = 0; i < (n || 3); i++) s += '<div class="skel-card" aria-hidden="true"></div>';
+    return '<div class="skel-list">' + s + '</div>';
+  }
+  function copyText(txt, toastMsg) {
+    if (!txt) return;
+    if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(function () { showToast(toastMsg); }).catch(function () { showToast(toastMsg); });
+    } else showToast(toastMsg);
+  }
+  function isIosBrowser() {
+    if (typeof navigator === 'undefined') return false;
+    var ua = navigator.userAgent || '';
+    return /iPhone|iPad|iPod/i.test(ua) && !/CriOS|FxiOS/i.test(ua);
+  }
+  function isStandalone() {
+    return (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+      (typeof navigator !== 'undefined' && !!navigator.standalone);
+  }
+  function installBarHtml() {
+    if (S.instDismissed || isStandalone()) return '';
+    var ios = isIosBrowser();
+    if (!S.instPrompt && !ios) return '';
+    return '<section class="install-bar">' +
+      '<div class="install-info"><div class="install-ico" aria-hidden="true">' + SVG_ICON.download + '</div>' +
+      '<div><b>' + esc(t('installTitle')) + '</b><span>' + esc(t('installSub')) + '</span></div></div>' +
+      '<div class="install-actions">' +
+      '<button class="btn sm gold" type="button" data-act="install">' + SVG_ICON.download + ' ' + esc(t('installBtn')) + '</button>' +
+      '<button class="install-close" type="button" data-act="installclose" aria-label="' + esc(t('close')) + '">×</button>' +
+      '</div>' +
+      (S.instIosOpen ? '<div class="install-ios">' + esc(t('installIosHint')) + '</div>' : '') +
+      '</section>';
+  }
+  function homeResultsHtml(q) {
+    q = norm(q); if (!q) return '';
+    var hits = [];
+    var photoTerms = 'photo noel christmas instagram sl-05 sl-06 sl05 sl06 rkn taswir ركن تصوير عيد الميلاد انستغرام';
+    if (norm(photoTerms).indexOf(q) >= 0) {
+      hits.push('<a class="hres" href="#/map/SL-05"><div class="hres-main"><b>📸 ' + esc(t('photoSpotTitle')) + '</b><span>SL-05 &amp; SL-06</span></div><span class="hres-type exp">' + esc(t('homeTypeExp')) + '</span></a>');
+    }
+    sortByName(visibleExhibitors()).forEach(function (x) {
+      if (hits.length >= 8) return;
+      if (norm([x.brand_name_fr, x.brand_name_ar, x.category_fr, x.category_ar, x.stand_id, x.description_fr, x.description_ar].join(' ')).indexOf(q) >= 0) {
+        hits.push('<button class="hres" type="button" data-stand="' + esc(exKey(x)) + '"><div class="hres-main"><b>' + esc(loc(x, 'brand_name')) + '</b><span>' + esc(loc(x, 'category')) + (x._park ? '' : ' · ' + esc(x.stand_id)) + '</span></div><span class="hres-type' + (x._park ? ' park' : '') + '">' + esc(x._park ? t('homeTypePark') : x.stand_id) + '</span></button>');
+      }
+    });
+    visiblePlanning().forEach(function (a) {
+      if (hits.length >= 8) return;
+      if (a._st !== 'cancelled' && norm([a.activity_fr, a.activity_ar, a.location_fr, a.location_ar, a.description_fr, a.description_ar].join(' ')).indexOf(q) >= 0) {
+        hits.push('<button class="hres" type="button" data-goday="' + esc(a.date) + '"><div class="hres-main"><b>' + esc(loc(a, 'activity')) + '</b><span>' + esc(dayLabel(a.date)) + (hhmm(a.start_time) ? ' · ' + hhmm(a.start_time) : '') + '</span></div><span class="hres-type prog">' + esc(t('homeTypeProg')) + '</span></button>');
+      }
+    });
+    visibleExperiences().forEach(function (a) {
+      if (hits.length >= 8) return;
+      if (a._st !== 'cancelled' && norm([a.title_fr, a.title_ar, a.location, a.description_fr, a.description_ar].join(' ')).indexOf(q) >= 0) {
+        hits.push('<a class="hres" href="#/experiences"><div class="hres-main"><b>' + esc(loc(a, 'title')) + '</b><span>' + esc(a.location || t('tExperiences')) + '</span></div><span class="hres-type exp">' + esc(t('homeTypeExp')) + '</span></a>');
+      }
+    });
+    if (!hits.length) return '<div class="res none">' + t('noResult') + '</div>';
+    return hits.join('');
+  }
+
   function viewHome() {
     var bulbs = new Array(19).join('<i></i>');
     var ornaments = '<div class="hero-ornaments" aria-hidden="true">' +
@@ -317,6 +385,7 @@
     var parkN = visibleExhibitors().filter(function (x) { return x._park; }).length;
     var h = '<section class="hero">' +
       '<div class="garland" aria-hidden="true">' + bulbs + '</div>' +
+      '<button class="magic-btn" type="button" data-act="magic" aria-label="' + esc(t('magicBtn')) + '">' + SVG_ICON.sparkles + ' <span>✨</span></button>' +
       ornaments +
       '<div class="hero-inner">' +
       '<div class="logo-badge"><img src="assets/logo-hannibal-park.png" alt="Hannibal Park" data-fb="1"></div>' +
@@ -333,6 +402,11 @@
       '<a class="btn-hero-glass" href="#/program">' + SVG_ICON.star + ' ' + esc(t('tProgram')) + '</a>' +
       '</div></div></section>';
 
+    h += '<div class="home-search-wrap"><div class="home-search-box"><span class="home-search-ico" aria-hidden="true">' + SVG_ICON.search + '</span>' +
+      '<input id="homeSearch" class="search" type="search" placeholder="' + esc(t('homeSearchPh')) + '" value="' + esc(S.homeQ) + '" autocomplete="off"></div>' +
+      '<div id="homeResults" class="home-results">' + homeResultsHtml(S.homeQ) + '</div></div>';
+
+    h += '<div id="installWrap">' + installBarHtml() + '</div>';
     h += newsBox() + nowBox() + photoSpotlightHtml() + parkSpotlightHtml();
 
     h += '<div class="grid">' + ['map', 'exhibitors', 'program', 'info', 'food', 'experiences', 'feedback'].map(function (k, idx) {
@@ -360,7 +434,7 @@
     var tn = tunisNow(), first = C.EVENT_DATES[0], last = C.EVENT_DATES[C.EVENT_DATES.length - 1];
     if (tn.date < first) return head + '<p class="msg">' + t('nowBefore') + '</p>' + foot;
     if (tn.date > last) return head + '<p class="msg">' + t('nowAfter') + '</p></section>';
-    if (!S.loaded) return head + '<p class="msg">' + t('loading') + '</p></section>';
+    if (!S.loaded) return head + skelHtml(2) + '</section>';
     if (failed('planning')) return head + '<p class="msg">' + t('sectionError') + '</p>' + foot;
     var live = visiblePlanning().filter(function (a) { return a.date === tn.date && (a._st === 'confirmed' || a._st === 'updated') && toMin(a.start_time) != null; });
     var nowL = live.filter(function (a) {
@@ -410,10 +484,11 @@
   }
 
   function zonesHtml() {
-    var ex = confirmedMap(), f = S.mapCat !== 'all', sel = '', overlays = '';
+    var ex = confirmedMap(), f = S.mapCat !== 'all', favMode = S.mapCat === 'fav', sel = '', overlays = '';
     var out = ZONES.map(function (z) {
       var e = ex[z.id], ps = isPhotoSpot(z.id), cls = 'zone' + (e ? ' occ' : '') + (ps ? ' photo' : '');
-      if (f) cls += (e && norm(e.category_fr) === norm(S.mapCat)) ? ' match' : ' dim';
+      if (favMode) cls += (e && isFav(exKey(e))) ? ' match' : ' dim';
+      else if (f) cls += (e && norm(e.category_fr) === norm(S.mapCat)) ? ' match' : ' dim';
       var label = z.id + (e ? ' – ' + loc(e, 'brand_name') : (ps ? ' – ' + t('photoSpotTitle') : ''));
       var r = '<rect class="' + cls + (S.sel === z.id ? ' sel' : '') + '" data-zone="' + z.id + '" x="' + z.x + '" y="' + z.y + '" width="' + z.w + '" height="' + z.h +
         '" rx="1.2" tabindex="0" role="button" aria-label="' + esc(label) + '"><title>' + esc(label) + '</title></rect>';
@@ -473,6 +548,7 @@
         '<div class="photo-tip">✨ ' + esc(t('photoSpotTip')) + '</div>' +
         '<div class="actions">' +
         (igInfo ? '<a class="btn sm navy" href="' + esc(igInfo) + '" target="_blank" rel="noopener">📸 @hannibalpark_sousse</a>' : '') +
+        '<button class="btn sm" type="button" data-copy="@hannibalpark_sousse #HannibalChristmasMarket #Sousse #NoelTunisie">' + SVG_ICON.copy + ' ' + esc(t('copyTagsBtn')) + '</button>' +
         '<button class="btn sm" type="button" data-share="' + esc(t('photoSpotTitle')) + '" data-sharehash="#/map/' + esc(z.id) + '">' + SVG_ICON.share + ' ' + esc(t('shareBtn')) + '</button>' +
         '</div>';
     } else {
@@ -615,6 +691,7 @@
   function viewExhibitors(foodOnly) {
     var h = vtHtml(foodOnly ? 'food' : 'exhibitors', esc(t(foodOnly ? 'tFood' : 'tExhibitors')));
     if (failed('exhibitors')) return h + errBox();
+    if (!S.loaded && !S.data.exhibitors) return h + skelHtml(4);
     var base = visibleExhibitors();
     if (foodOnly) base = base.filter(isFoodEx);
     if (!base.length) return h + '<div class="empty">' + t(foodOnly ? 'noFood' : 'noExhibitors') + '</div>';
@@ -622,8 +699,14 @@
       h += locTabsHtml();
       h += '<input id="search" class="search" type="search" placeholder="' + esc(t('search')) + '" value="' + esc(S.q) + '" autocomplete="off">';
       h += '<div class="chips" id="chips">' + chipsHtml(base) + '</div>';
+      h += favMapBarHtml();
     }
     return h + '<div class="cards" id="exList" data-food="' + (foodOnly ? 1 : 0) + '">' + exListHtml(base, foodOnly) + '</div>';
+  }
+  function favMapBarHtml() {
+    var tentFavs = visibleExhibitors().filter(function (x) { return !x._park && isFav(exKey(x)); }).length;
+    if (!tentFavs) return '';
+    return '<div id="favMapBar" class="fav-map-bar"><span>♥ <b>' + tentFavs + '</b> ' + esc(t('favFilter')) + '</span><a class="btn sm gold" href="#/map/FAVS">' + SVG_ICON.map + ' ' + esc(t('favOnMap')) + '</a></div>';
   }
   function chipsHtml(base, cur, attr) {
     cur = cur || S.cat; attr = attr || 'data-cat';
@@ -646,8 +729,8 @@
       if (!seen[nk]) { seen[nk] = 1; cats.push(labelMap[nk]); }
     });
     var h = '<button class="chip' + (cur === 'all' ? ' on' : '') + '" ' + attr + '="all">' + t('all') + '</button>';
-    if (attr === 'data-cat' && (S.favs.length || cur === 'fav')) {
-      h += '<button class="chip fav-chip' + (cur === 'fav' ? ' on' : '') + '" data-cat="fav">♥ ' + esc(t('favFilter')) + ' (' + S.favs.length + ')</button>';
+    if (S.favs.length || cur === 'fav') {
+      h += '<button class="chip fav-chip' + (cur === 'fav' ? ' on' : '') + '" ' + attr + '="fav">♥ ' + esc(t('favFilter')) + ' (' + S.favs.length + ')</button>';
     }
     cats.forEach(function (c) {
       h += '<button class="chip' + (norm(cur) === norm(c.category_fr) ? ' on' : '') + '" ' + attr + '="' + esc(c.category_fr) + '">' + esc(c.icon || '') + ' ' + esc(loc(c, 'category')) + '</button>';
@@ -671,6 +754,7 @@
   function viewProgram() {
     var h = vtHtml('program', esc(t('tProgram')));
     if (failed('planning')) return h + errBox();
+    if (!S.loaded && !S.data.planning) return h + skelHtml(4);
     var today = tunisNow().date;
     if (!S.day) S.day = C.EVENT_DATES.indexOf(today) >= 0 ? today : C.EVENT_DATES[0];
     h += '<div class="tabs" role="tablist">' + C.EVENT_DATES.map(function (d) {
@@ -699,9 +783,12 @@
       '<b>' + esc(t('photoSpotTitle')) + '</b>' +
       '<div class="small meta-row">' + SVG_ICON.pin + ' ' + esc(t('photoSpotSub')) + '</div>' +
       '<div>' + esc(t('photoSpotDesc')) + '</div>' +
-      '<div class="actions" style="justify-content:flex-start;margin-top:10px"><a class="btn sm gold" href="#/map/SL-05">' + SVG_ICON.map + ' ' + esc(t('seeOnMap')) + '</a></div>' +
-      '</div>';
+      '<div class="actions" style="justify-content:flex-start;margin-top:10px">' +
+      '<a class="btn sm gold" href="#/map/SL-05">' + SVG_ICON.map + ' ' + esc(t('seeOnMap')) + '</a>' +
+      '<button class="btn sm" type="button" data-copy="@hannibalpark_sousse #HannibalChristmasMarket #Sousse #NoelTunisie">' + SVG_ICON.copy + ' ' + esc(t('copyTagsBtn')) + '</button>' +
+      '</div></div>';
     if (failed('experiences')) return h + errBox();
+    if (!S.loaded && !S.data.experiences) return h + skelHtml(3);
     var items = visibleExperiences().sort(function (a, b) { return (a.date + (a.start_time || '')).localeCompare(b.date + (b.start_time || '')); });
     if (!items.length) return h + '<div class="empty">' + t('noExperiences') + '</div>';
     return h + items.map(function (a) {
@@ -944,7 +1031,24 @@
     }
   }
 
-  /* ---------- neige ambiante légère (canvas) ---------- */
+  /* ---------- neige ambiante légère + éclats dorés (canvas) ---------- */
+  var sparks = [];
+  function triggerSparkle(count) {
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var w = window.innerWidth || 390, h = window.innerHeight || 844;
+    var cx = w / 2, cy = Math.min(260, h * 0.3);
+    for (var i = 0; i < (count || 28); i++) {
+      var ang = Math.random() * Math.PI * 2, spd = 1.4 + Math.random() * 4.2;
+      sparks.push({
+        x: cx + (Math.random() - 0.5) * 80,
+        y: cy + (Math.random() - 0.5) * 60,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 0.8,
+        life: 1,
+        r: 2 + Math.random() * 2.8
+      });
+    }
+  }
   function initSnow() {
     var cv = $('#snowCanvas'); if (!cv || !cv.getContext) return;
     if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -978,12 +1082,22 @@
           ctx.fillStyle = f.gold ? 'rgba(233,195,106,' + f.a + ')' : 'rgba(255,255,255,' + f.a + ')';
           ctx.fill();
         }
+        for (var j = sparks.length - 1; j >= 0; j--) {
+          var s = sparks[j];
+          s.x += s.vx; s.y += s.vy; s.vy += 0.06; s.life -= 0.022;
+          if (s.life <= 0) { sparks.splice(j, 1); continue; }
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r * s.life, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(248,226,163,' + s.life + ')';
+          ctx.fill();
+        }
       }
       raf = requestAnimationFrame(tick);
     }
     resize();
     window.addEventListener('resize', resize);
     raf = requestAnimationFrame(tick);
+    try { if (!sessionStorage.getItem('hcm_welcomed')) { sessionStorage.setItem('hcm_welcomed', '1'); triggerSparkle(32); } } catch (e) {}
     return raf;
   }
 
@@ -996,7 +1110,11 @@
     else if (r === 'exhibitors' && S.route !== 'exhibitors') S.loc = 'all';
     S.route = r; S.param = decodeURIComponent(parts[1] || '').replace(/[^\w-]/g, '').toUpperCase();
     S.mapFs = false; document.body.classList.remove('noscroll');
-    if (r === 'map') { S.sel = zoneById[S.param] ? S.param : null; S.focusPending = !!S.sel; S.view = { k: 1, x: 0, y: 0 }; S.mapCat = 'all'; S.mapQ = ''; }
+    if (r === 'map') {
+      if (S.param === 'FAVS') { S.sel = null; S.focusPending = false; S.mapCat = 'fav'; }
+      else { S.sel = zoneById[S.param] ? S.param : null; S.focusPending = !!S.sel; S.mapCat = 'all'; }
+      S.view = { k: 1, x: 0, y: 0 }; S.mapQ = '';
+    }
     closeModal(); render(true);
   }
   function setLang(l) {
@@ -1004,22 +1122,26 @@
   }
 
   document.addEventListener('click', function (e) {
-    var el = e.target.closest('[data-act],[data-stand],[data-day],[data-cat],[data-loc],[data-fav],[data-share],[data-mapcat],[data-zone],[data-pick],[data-fbtab],[data-fbrate],[data-fbhl],#btnFr,#btnAr,#btnRefresh'); if (!el) return;
+    var el = e.target.closest('[data-act],[data-stand],[data-day],[data-goday],[data-cat],[data-loc],[data-fav],[data-share],[data-copy],[data-mapcat],[data-zone],[data-pick],[data-fbtab],[data-fbrate],[data-fbhl],#btnFr,#btnAr,#btnRefresh'); if (!el) return;
     if (el.id === 'btnFr') return setLang('fr');
     if (el.id === 'btnAr') return setLang('ar');
     if (el.id === 'btnRefresh') return void refresh(true);
     if (el.dataset.fav) {
       toggleFav(el.dataset.fav);
       if (S.route === 'exhibitors' || S.route === 'food') {
-        var ch = $('#chips'), xl = $('#exList');
+        var ch = $('#chips'), xl = $('#exList'), fb = $('#favMapBar');
         if (ch) ch.innerHTML = chipsHtml(visibleExhibitors());
         if (xl) { xl.innerHTML = exListHtml(visibleExhibitors(), S.route === 'food'); wireImages(xl); }
+        if (fb) fb.outerHTML = favMapBarHtml();
+        else if (ch && S.favs.length) ch.insertAdjacentHTML('afterend', favMapBarHtml());
       }
       if (S.route === 'map') refreshMap();
       if (!$('#modal').classList.contains('hidden')) openStand(el.dataset.fav);
       return;
     }
     if (el.dataset.share) return shareItem(el.dataset.share, el.dataset.sharehash);
+    if (el.dataset.copy) return copyText(el.dataset.copy, t('copyTagsToast'));
+    if (el.dataset.goday) { S.day = el.dataset.goday; location.hash = '#/program'; return; }
     if (el.dataset.zone) { if (S.justPanned) return; return selectZone(el.dataset.zone, false); }
     if (el.dataset.pick) { S.mapQ = ''; var si = $('#mapSearch'); if (si) si.value = ''; return selectZone(el.dataset.pick, true); }
     if (el.dataset.mapcat) { S.mapCat = el.dataset.mapcat; return refreshMap(); }
@@ -1044,11 +1166,30 @@
     if (a === 'mapfs') return setMapFullscreen(!S.mapFs);
     if (a === 'photospot') return focusPhotoArea();
     if (a === 'mapback') { S.sel = null; resetView(); return refreshMap(); }
+    if (a === 'magic') return triggerSparkle(36);
+    if (a === 'install') {
+      if (S.instPrompt) {
+        S.instPrompt.prompt();
+        S.instPrompt.userChoice.then(function () { S.instPrompt = null; var iw = $('#installWrap'); if (iw) iw.innerHTML = ''; }).catch(function () {});
+      } else {
+        S.instIosOpen = !S.instIosOpen;
+        var iw2 = $('#installWrap'); if (iw2) iw2.innerHTML = installBarHtml();
+      }
+      return;
+    }
+    if (a === 'installclose') {
+      S.instDismissed = true;
+      try { localStorage.setItem('hcm_inst_off', '1'); } catch (err) {}
+      var iw3 = $('#installWrap'); if (iw3) iw3.innerHTML = '';
+      return;
+    }
     if (a === 'fbsubmit') return void submitFeedback();
     if (a === 'fbreset') { S.fb.sent = false; S.fb.err = ''; return refreshFb(); }
   });
   document.addEventListener('input', function (e) {
-    if (e.target.id === 'search') {
+    if (e.target.id === 'homeSearch') {
+      S.homeQ = e.target.value; var hr = $('#homeResults'); if (hr) hr.innerHTML = homeResultsHtml(S.homeQ);
+    } else if (e.target.id === 'search') {
       S.q = e.target.value; var l = $('#exList'); if (l) { l.innerHTML = exListHtml(visibleExhibitors(), false); wireImages(l); }
     } else if (e.target.id === 'mapSearch') {
       S.mapQ = e.target.value; var r = $('#mapResults'); if (r) r.innerHTML = resultsHtml(S.mapQ);
@@ -1063,9 +1204,14 @@
   $('#modal').addEventListener('click', function (e) { if (e.target.id === 'modal') closeModal(); });
   window.addEventListener('hashchange', route);
   window.addEventListener('resize', function () { applyView(false); });
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault();
+    S.instPrompt = e;
+    var iw = $('#installWrap'); if (iw && S.route === 'home') iw.innerHTML = installBarHtml();
+  });
 
   /* ---------- démarrage ---------- */
-  window.__HCM__ = { S: S, parseCSV: parseCSV, refresh: refresh, render: render, zoneById: zoneById, submitFeedback: submitFeedback, toggleFav: toggleFav, isParkStore: isParkStore };
+  window.__HCM__ = { S: S, parseCSV: parseCSV, refresh: refresh, render: render, zoneById: zoneById, submitFeedback: submitFeedback, toggleFav: toggleFav, isParkStore: isParkStore, homeResultsHtml: homeResultsHtml };
   initSnow();
   route();
   refresh();
