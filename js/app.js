@@ -221,7 +221,9 @@
     instagram: '<svg viewBox="0 0 24 24"><path d="M7.8 2h8.4A5.8 5.8 0 0 1 22 7.8v8.4a5.8 5.8 0 0 1-5.8 5.8H7.8A5.8 5.8 0 0 1 2 16.2V7.8A5.8 5.8 0 0 1 7.8 2m-.2 2A3.6 3.6 0 0 0 4 7.6v8.8C4 18.39 5.61 20 7.6 20h8.8a3.6 3.6 0 0 0 3.6-3.6V7.6C20 5.61 18.39 4 16.4 4H7.6m9.65 1.5a1.25 1.25 0 0 1 1.25 1.25A1.25 1.25 0 0 1 17.25 8 1.25 1.25 0 0 1 16 6.75a1.25 1.25 0 0 1 1.25-1.25M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3Z"/></svg>',
     facebook: '<svg viewBox="0 0 24 24"><path d="M14 13.5h2.5l1-4H14v-2c0-1.03 0-2 2-2h1.5V2.14c-.326-.043-1.557-.14-2.857-.14C11.928 2 10 3.657 10 6.7v2.8H7v4h3V22h4v-8.5Z"/></svg>',
     tiktok: '<svg viewBox="0 0 24 24"><path d="M16.6 5.82s.51.5 0 0A4.28 4.28 0 0 1 15.54 3h-3.09v12.4a2.59 2.59 0 0 1-2.59 2.5c-1.42 0-2.6-1.16-2.6-2.6 0-1.72 1.66-3.01 3.37-2.48V9.66c-3.45-.46-6.47 2.22-6.47 5.64 0 3.33 2.76 5.7 5.69 5.7 3.14 0 5.69-2.55 5.69-5.7V9.01a7.35 7.35 0 0 0 4.3 1.38V7.3s-1.88.09-3.24-1.48Z"/></svg>',
-    globe: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="3" y1="12" x2="21" y2="12"/><path d="M12 3a14 14 0 0 1 4 9 14 14 0 0 1-4 9 14 14 0 0 1-4-9 14 14 0 0 1 4-9Z"/></svg>'
+    globe: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="3" y1="12" x2="21" y2="12"/><path d="M12 3a14 14 0 0 1 4 9 14 14 0 0 1-4 9 14 14 0 0 1-4-9 14 14 0 0 1 4-9Z"/></svg>',
+    dice: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/></svg>',
+    calPlus: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="3"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="12" y1="13" x2="12" y2="18"/><line x1="9.5" y1="15.5" x2="14.5" y2="15.5"/></svg>'
   };
 
   var TILE_TONE = { map: '', exhibitors: '', program: 'tone-gold', info: 'tone-navy', food: 'tone-pine', experiences: '', feedback: 'tone-gold' };
@@ -382,6 +384,29 @@
     return hits.join('');
   }
 
+  function storiesHtml() {
+    var tn = tunisNow(), liveNow = tn.date >= C.EVENT_DATES[0] && tn.date <= C.EVENT_DATES[C.EVENT_DATES.length - 1];
+    var parkN = visibleExhibitors().filter(function (x) { return x._park; }).length;
+    var items = [
+      { href: '#/program', cls: liveNow ? 'live' : '', dot: liveNow, ico: 'bell', lbl: t('storyLive') },
+      { href: '#/map/SL-05', cls: '', dot: false, ico: 'camera', lbl: t('storyPhoto') },
+      { act: 'photoframe', cls: '', dot: false, ico: 'sparkles', lbl: t('storyFrame') },
+      { href: '#/food', cls: '', dot: false, ico: 'food', lbl: t('storyFood') }
+    ];
+    if (parkN) items.push({ href: '#/park', cls: 'park', dot: false, ico: 'park', lbl: t('storyPark') });
+    items.push({ act: 'surprise', cls: '', dot: false, ico: 'dice', lbl: t('storySurprise') });
+    items.push({ href: '#/feedback', cls: '', dot: false, ico: 'star', lbl: t('storyFeedback') });
+    return '<div class="stories" aria-label="Stories">' + items.map(function (it) {
+      var ring = '<span class="story-ring' + (it.cls ? ' ' + it.cls : '') + '">' +
+        (it.dot ? '<span class="story-dot" aria-hidden="true"></span>' : '') +
+        '<span class="story-in" aria-hidden="true">' + SVG_ICON[it.ico] + '</span></span>' +
+        '<span class="story-lbl">' + esc(it.lbl) + '</span>';
+      return it.act
+        ? '<button class="story" type="button" data-act="' + it.act + '">' + ring + '</button>'
+        : '<a class="story" href="' + it.href + '">' + ring + '</a>';
+    }).join('') + '</div>';
+  }
+
   function viewHome() {
     var bulbs = new Array(19).join('<i></i>');
     var ornaments = '<div class="hero-ornaments" aria-hidden="true">' +
@@ -409,6 +434,7 @@
       '<a class="btn-hero-glass" href="#/program">' + SVG_ICON.star + ' ' + esc(t('tProgram')) + '</a>' +
       '</div></div></section>';
 
+    h += storiesHtml();
     h += '<div class="home-search-wrap"><div class="home-search-box"><span class="home-search-ico" aria-hidden="true">' + SVG_ICON.search + '</span>' +
       '<input id="homeSearch" class="search" type="search" placeholder="' + esc(t('homeSearchPh')) + '" value="' + esc(S.homeQ) + '" autocomplete="off"></div>' +
       '<div id="homeResults" class="home-results">' + homeResultsHtml(S.homeQ) + '</div></div>';
@@ -555,6 +581,7 @@
         '<div class="photo-tip">✨ ' + esc(t('photoSpotTip')) + '</div>' +
         '<div class="actions">' +
         (igInfo ? '<a class="soc-btn ig" href="' + esc(igInfo) + '" target="_blank" rel="noopener">' + SVG_ICON.instagram + ' @hannibalpark_sousse</a>' : '') +
+        '<button class="btn sm gold" type="button" data-act="photoframe">' + esc(t('frameOpenBtn')) + '</button>' +
         '<button class="btn sm" type="button" data-copy="@hannibalpark_sousse #HannibalChristmasMarket #Sousse #NoelTunisie">' + SVG_ICON.copy + ' ' + esc(t('copyTagsBtn')) + '</button>' +
         '<button class="btn sm" type="button" data-share="' + esc(t('photoSpotTitle')) + '" data-sharehash="#/map/' + esc(z.id) + '">' + SVG_ICON.share + ' ' + esc(t('shareBtn')) + '</button>' +
         '</div>';
@@ -704,7 +731,8 @@
     if (foodOnly) base = base.filter(isFoodEx);
     if (!base.length) return h + '<div class="empty">' + t(foodOnly ? 'noFood' : 'noExhibitors') + '</div>';
     if (!foodOnly) {
-      h += locTabsHtml();
+      h += '<div class="ex-tools">' + locTabsHtml() +
+        '<button class="surprise-btn" type="button" data-act="surprise">' + SVG_ICON.dice + ' <span>' + esc(t('surpriseBtn')) + '</span></button></div>';
       h += '<input id="search" class="search" type="search" placeholder="' + esc(t('search')) + '" value="' + esc(S.q) + '" autocomplete="off">';
       h += '<div class="chips" id="chips">' + chipsHtml(base) + '</div>';
       h += favMapBarHtml();
@@ -774,14 +802,17 @@
     var items = visiblePlanning().filter(function (a) { return a.date === S.day; })
       .sort(function (a, b) { return (toMin(a.start_time) == null ? 9999 : toMin(a.start_time)) - (toMin(b.start_time) == null ? 9999 : toMin(b.start_time)); });
     if (!items.length) return '<div class="empty">' + t('noProgram') + '</div>';
-    return items.map(function (a) {
+    return items.map(function (a, idx) {
       var tm = hhmm(a.start_time) + (hhmm(a.end_time) ? ' – ' + hhmm(a.end_time) : ''), img = safeUrl(a.image_url), b = badge(a._st);
       var top = (tm || b) ? '<div class="etop">' + (tm ? '<time>' + SVG_ICON.clock + ' ' + esc(tm) + '</time>' : '<span></span>') + b + '</div>' : '';
+      var calBtn = (a._st !== 'cancelled' && hhmm(a.start_time))
+        ? '<div class="ev-foot"><span></span><button class="cal-btn" type="button" data-cal="' + esc(a.date) + '|' + esc(idx) + '">' + SVG_ICON.calPlus + ' <span>' + esc(t('addCal')) + '</span></button></div>'
+        : '';
       return '<div class="event' + (a._st === 'cancelled' ? ' cancelled' : '') + '">' + top +
         '<b>' + esc(loc(a, 'activity')) + '</b>' +
         (loc(a, 'location') ? '<div class="small meta-row">' + SVG_ICON.pin + ' ' + esc(loc(a, 'location')) + '</div>' : '') +
         (loc(a, 'description') ? '<div>' + esc(loc(a, 'description')) + '</div>' : '') +
-        (img ? '<img class="eimg" src="' + esc(img) + '" alt="" loading="lazy" data-fb="1">' : '') + '</div>';
+        (img ? '<img class="eimg" src="' + esc(img) + '" alt="" loading="lazy" data-fb="1">' : '') + calBtn + '</div>';
     }).join('');
   }
 
@@ -794,6 +825,7 @@
       '<div>' + esc(t('photoSpotDesc')) + '</div>' +
       '<div class="actions" style="justify-content:flex-start;margin-top:10px">' +
       '<a class="btn sm gold" href="#/map/SL-05">' + SVG_ICON.map + ' ' + esc(t('seeOnMap')) + '</a>' +
+      '<button class="btn sm crimson" type="button" data-act="photoframe">' + esc(t('frameOpenBtn')) + '</button>' +
       '<button class="btn sm" type="button" data-copy="@hannibalpark_sousse #HannibalChristmasMarket #Sousse #NoelTunisie">' + SVG_ICON.copy + ' ' + esc(t('copyTagsBtn')) + '</button>' +
       '</div></div>';
     if (failed('experiences')) return h + errBox();
@@ -953,8 +985,8 @@
     return h + '<div class="event info-card"><span class="info-ico" aria-hidden="true">' + SVG_ICON.phone + '</span><div class="info-body"><b>' + t('iContacts') + '</b>' + contacts.map(phoneBtns).join('') + '</div></div>';
   }
 
-  /* ---------- fiche exposant ---------- */
-  function openStand(id) {
+  /* ---------- fiche exposant / surprise / cadre photo / agenda ---------- */
+  function openStand(id, isSurprise) {
     var x = visibleExhibitors().filter(function (e) { return exKey(e) === id; })[0]; if (!x) return;
     var ig = safeUrl(x.instagram_url), web = safeUrl(x.website_url), d = loc(x, 'description'), box = $('#modal');
     var k = exKey(x), fav = isFav(k), name = loc(x, 'brand_name');
@@ -966,6 +998,7 @@
       : '<a class="btn gold" href="#/map/' + esc(x.stand_id) + '" data-act="close">' + SVG_ICON.map + ' ' + t('seeOnMap') + '</a>';
     var shareHash = x._park ? '#/park' : '#/map/' + x.stand_id;
     box.innerHTML = '<div class="sheet" role="document"><button class="x" data-act="close" aria-label="' + t('close') + '">×</button>' +
+      (isSurprise ? '<div class="surprise-badge">' + SVG_ICON.dice + ' ' + esc(t('surpriseTitle')) + '</div><br>' : '') +
       logoBox(x, true) + '<h3>' + esc(name) + '</h3>' +
       locRow +
       (x.category_fr ? '<div class="kv"><span>' + t('category') + '</span><b>' + esc(loc(x, 'category')) + '</b></div>' : '') +
@@ -976,10 +1009,185 @@
       (web ? '<a class="soc-btn web" href="' + esc(web) + '" target="_blank" rel="noopener">' + SVG_ICON.globe + ' ' + t('website') + '</a>' : '') +
       '<button class="btn sm" type="button" data-fav="' + esc(k) + '">' + (fav ? '♥ ' : '♡ ') + esc(t(fav ? 'favRemove' : 'favAdd')) + '</button>' +
       '<button class="btn sm" type="button" data-share="' + esc(name) + '" data-sharehash="' + esc(shareHash) + '">' + SVG_ICON.share + ' ' + esc(t('shareBtn')) + '</button>' +
+      (isSurprise ? '<button class="btn sm crimson" type="button" data-act="surprise" data-prev="' + esc(k) + '">' + SVG_ICON.dice + ' ' + esc(t('surpriseAgain')) + '</button>' : '') +
       primaryCta + '</div></div>';
     box.classList.remove('hidden'); document.body.classList.add('noscroll'); wireImages(box);
-    track('view_stand', { stand_id: x.stand_id || k, source: x._park ? 'park' : 'directory' });
+    track('view_stand', { stand_id: x.stand_id || k, source: isSurprise ? 'surprise' : (x._park ? 'park' : 'directory') });
     var c = $('.x', box); if (c) c.focus();
+  }
+  function openSurprise(prevKey) {
+    var list = visibleExhibitors();
+    if (!list.length) { showToast(t('surpriseNone')); return; }
+    var pool = list.length > 1 && prevKey ? list.filter(function (x) { return exKey(x) !== prevKey; }) : list;
+    var pick = pool[Math.floor(Math.random() * pool.length)];
+    triggerSparkle(22);
+    openStand(exKey(pick), true);
+  }
+  function buildIcs(a) {
+    var mStart = toMin(a.start_time); if (mStart == null) return '';
+    var mEnd = toMin(a.end_time); if (mEnd == null || mEnd <= mStart) mEnd = mStart + C.DEFAULT_DURATION_MIN;
+    var toUtcStamp = function (dStr, mins) {
+      var p = dStr.split('-').map(Number);
+      var dt = new Date(Date.UTC(p[0], p[1] - 1, p[2], Math.floor(mins / 60) - 1, mins % 60, 0)); // Tunis UTC+1
+      return dt.toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
+    };
+    var clean = function (s) { return String(s || '').replace(/[\r\n]+/g, ' ').replace(/([,;\\])/g, '\\$1'); };
+    var title = loc(a, 'activity') || 'Hannibal Christmas Market';
+    var place = (loc(a, 'location') ? loc(a, 'location') + ' - ' : '') + 'Hannibal Park, Sousse';
+    var desc = loc(a, 'description') || 'Hannibal Christmas Market (24-27 Dec 2026)';
+    return [
+      'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Hannibal Park//Christmas Market//FR',
+      'BEGIN:VEVENT',
+      'UID:' + (a.activity_id || Date.now()) + '-' + a.date + '@hannibalpark',
+      'DTSTAMP:' + toUtcStamp(a.date, mStart),
+      'DTSTART:' + toUtcStamp(a.date, mStart),
+      'DTEND:' + toUtcStamp(a.date, mEnd),
+      'SUMMARY:' + clean(title),
+      'LOCATION:' + clean(place),
+      'DESCRIPTION:' + clean(desc),
+      'END:VEVENT', 'END:VCALENDAR'
+    ].join('\r\n');
+  }
+  function downloadIcs(key) {
+    var parts = String(key || '').split('|'), d = parts[0], idx = +parts[1];
+    var items = visiblePlanning().filter(function (a) { return a.date === d; })
+      .sort(function (a, b) { return (toMin(a.start_time) == null ? 9999 : toMin(a.start_time)) - (toMin(b.start_time) == null ? 9999 : toMin(b.start_time)); });
+    var a = items[idx]; if (!a) return;
+    var ics = buildIcs(a); if (!ics) return;
+    try {
+      var blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+      var u = URL.createObjectURL(blob), link = document.createElement('a');
+      link.href = u; link.download = 'hannibal-christmas-' + d + '.ics';
+      document.body.appendChild(link); link.click(); link.remove();
+      setTimeout(function () { URL.revokeObjectURL(u); }, 1000);
+    } catch (e) {}
+    track('add_to_calendar', { date: d });
+    showToast(t('calAddedToast'));
+  }
+
+  /* ---------- Cadre Photo Souvenir Noël (Canvas 100 % client) ---------- */
+  var PF = { fmt: 'story', img: null, logo: null };
+  function loadLogoImg(cb) {
+    if (PF.logo && PF.logo.complete) return cb(PF.logo);
+    if (typeof Image === 'undefined') return cb(null);
+    var im = new Image();
+    im.onload = function () { PF.logo = im; cb(im); };
+    im.onerror = function () { cb(null); };
+    im.src = 'assets/logo-hannibal-park.png';
+  }
+  function renderPhotoFrame() {
+    var cv = $('#frameCanvas'); if (!cv || !cv.getContext) return;
+    var W = 1080, H = PF.fmt === 'story' ? 1920 : 1080;
+    cv.width = W; cv.height = H;
+    var ctx = cv.getContext('2d');
+    var pad = 54, topH = PF.fmt === 'story' ? 230 : 140, botH = PF.fmt === 'story' ? 270 : 180;
+    var px = pad, py = topH, pw = W - pad * 2, ph = H - topH - botH;
+
+    var bg = ctx.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, '#470713'); bg.addColorStop(0.5, '#8c1428'); bg.addColorStop(1, '#102544');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+
+    for (var i = 0; i < 42; i++) {
+      var sx = ((i * 197) % W), sy = ((i * 313) % H), sr = 2 + (i % 4);
+      ctx.beginPath(); ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+      ctx.fillStyle = i % 2 ? 'rgba(248,226,163,0.45)' : 'rgba(255,255,255,0.35)';
+      ctx.fill();
+    }
+
+    ctx.save();
+    var r = 34;
+    ctx.beginPath();
+    ctx.moveTo(px + r, py); ctx.lineTo(px + pw - r, py); ctx.quadraticCurveTo(px + pw, py, px + pw, py + r);
+    ctx.lineTo(px + pw, py + ph - r); ctx.quadraticCurveTo(px + pw, py + ph, px + pw - r, py + ph);
+    ctx.lineTo(px + r, py + ph); ctx.quadraticCurveTo(px, py + ph, px, py + ph - r);
+    ctx.lineTo(px, py + r); ctx.quadraticCurveTo(px, py, px + r, py); ctx.closePath();
+    ctx.clip();
+
+    if (PF.img) {
+      var iw = PF.img.naturalWidth || PF.img.width, ih = PF.img.naturalHeight || PF.img.height;
+      var scale = Math.max(pw / iw, ph / ih), dw = iw * scale, dh = ih * scale;
+      ctx.drawImage(PF.img, px + (pw - dw) / 2, py + (ph - dh) / 2, dw, dh);
+    } else {
+      var pbg = ctx.createLinearGradient(px, py, px, py + ph);
+      pbg.addColorStop(0, '#2a0913'); pbg.addColorStop(1, '#102544');
+      ctx.fillStyle = pbg; ctx.fillRect(px, py, pw, ph);
+      ctx.fillStyle = 'rgba(248,226,163,0.85)';
+      ctx.font = 'bold 34px "Plus Jakarta Sans", Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('📸  ' + t('framePlaceholder'), W / 2, py + ph / 2);
+    }
+    ctx.restore();
+
+    ctx.strokeStyle = '#e9c36a'; ctx.lineWidth = 6;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(px, py, pw, ph, 34); else ctx.rect(px, py, pw, ph);
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#f8e2a3';
+    ctx.font = 'bold 28px "Plus Jakarta Sans", Arial, sans-serif';
+    ctx.fillText('HANNIBAL PARK · SOUSSE', W / 2, PF.fmt === 'story' ? 98 : 60);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold ' + (PF.fmt === 'story' ? '52' : '42') + 'px Georgia, serif';
+    ctx.fillText('HANNIBAL CHRISTMAS MARKET', W / 2, PF.fmt === 'story' ? 168 : 112);
+
+    var footY = H - botH;
+    if (PF.logo) {
+      var lh = PF.fmt === 'story' ? 140 : 106, lw = lh * (PF.logo.width / Math.max(1, PF.logo.height));
+      var lx = 68, ly = footY + (botH - lh) / 2;
+      ctx.fillStyle = '#fffaf0';
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(lx - 12, ly - 10, lw + 24, lh + 20, 24);
+      else ctx.rect(lx - 12, ly - 10, lw + 24, lh + 20);
+      ctx.fill();
+      ctx.drawImage(PF.logo, lx, ly, lw, lh);
+    }
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#f8e2a3';
+    ctx.font = 'bold 34px "Plus Jakarta Sans", Arial, sans-serif';
+    ctx.fillText('24–27 DÉCEMBRE 2026', W - 64, footY + botH * 0.44);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'italic 26px Georgia, serif';
+    ctx.fillText('One Scan. Everything You Need.', W - 64, footY + botH * 0.68);
+  }
+  function openPhotoFrame() {
+    var box = $('#modal');
+    box.innerHTML = '<div class="sheet frame-sheet" role="document"><button class="x" data-act="close" aria-label="' + t('close') + '">×</button>' +
+      '<h3>🎄 ' + esc(t('frameTitle')) + '</h3>' +
+      '<p class="small" style="text-align:center;margin:0 0 8px">' + esc(t('frameSub')) + '</p>' +
+      '<div class="frame-formats">' +
+      '<button class="frame-fmt' + (PF.fmt === 'story' ? ' on' : '') + '" type="button" data-fmt="story">' + esc(t('frameStory')) + '</button>' +
+      '<button class="frame-fmt' + (PF.fmt === 'square' ? ' on' : '') + '" type="button" data-fmt="square">' + esc(t('frameSquare')) + '</button>' +
+      '</div>' +
+      '<div class="frame-stage"><canvas id="frameCanvas" class="frame-canvas"></canvas></div>' +
+      '<input id="frameFile" class="frame-file" type="file" accept="image/*">' +
+      '<div class="actions">' +
+      '<button class="btn crimson" type="button" data-act="framepick">' + SVG_ICON.camera + ' ' + esc(t('framePick')) + '</button>' +
+      '<button class="btn gold" type="button" data-act="framedl">' + SVG_ICON.download + ' ' + esc(t('frameDownload')) + '</button>' +
+      '<button class="btn sm" type="button" data-act="frameshare">' + SVG_ICON.share + ' ' + esc(t('frameShare')) + '</button>' +
+      '</div></div>';
+    box.classList.remove('hidden'); document.body.classList.add('noscroll');
+    loadLogoImg(function () { renderPhotoFrame(); });
+    track('open_photo_frame', {});
+    var c = $('.x', box); if (c) c.focus();
+  }
+  function savePhotoFrame(shareMode) {
+    var cv = $('#frameCanvas'); if (!cv || !cv.toBlob) return;
+    cv.toBlob(function (blob) {
+      if (!blob) return;
+      if (shareMode && typeof navigator !== 'undefined' && navigator.share && typeof File !== 'undefined') {
+        var file = new File([blob], 'hannibal-christmas-2026.png', { type: 'image/png' });
+        if (!navigator.canShare || navigator.canShare({ files: [file] })) {
+          navigator.share({ title: 'Hannibal Christmas Market 2026', text: '@hannibalpark_sousse #HannibalChristmasMarket', files: [file] }).catch(function () {});
+          return;
+        }
+      }
+      var u = URL.createObjectURL(blob), a = document.createElement('a');
+      a.href = u; a.download = 'hannibal-christmas-2026.png';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(u); }, 1000);
+      showToast(t('frameSavedToast'));
+    }, 'image/png');
   }
   function closeModal() {
     var b = $('#modal'); b.classList.add('hidden'); b.innerHTML = '';
@@ -1157,7 +1365,7 @@
   }
 
   document.addEventListener('click', function (e) {
-    var el = e.target.closest('[data-act],[data-stand],[data-day],[data-goday],[data-cat],[data-loc],[data-fav],[data-share],[data-copy],[data-mapcat],[data-zone],[data-pick],[data-fbtab],[data-fbrate],[data-fbhl],#btnFr,#btnAr,#btnRefresh'); if (!el) return;
+    var el = e.target.closest('[data-act],[data-stand],[data-day],[data-goday],[data-cat],[data-loc],[data-fav],[data-share],[data-copy],[data-cal],[data-fmt],[data-mapcat],[data-zone],[data-pick],[data-fbtab],[data-fbrate],[data-fbhl],#btnFr,#btnAr,#btnRefresh'); if (!el) return;
     if (el.id === 'btnFr') return setLang('fr');
     if (el.id === 'btnAr') return setLang('ar');
     if (el.id === 'btnRefresh') return void refresh(true);
@@ -1176,6 +1384,12 @@
     }
     if (el.dataset.share) return shareItem(el.dataset.share, el.dataset.sharehash);
     if (el.dataset.copy) return copyText(el.dataset.copy, t('copyTagsToast'));
+    if (el.dataset.cal) return downloadIcs(el.dataset.cal);
+    if (el.dataset.fmt) {
+      PF.fmt = el.dataset.fmt;
+      Array.prototype.forEach.call(document.querySelectorAll('.frame-fmt'), function (b) { b.classList.toggle('on', b.dataset.fmt === PF.fmt); });
+      return renderPhotoFrame();
+    }
     if (el.dataset.goday) { S.day = el.dataset.goday; location.hash = '#/program'; return; }
     if (el.dataset.zone) { if (S.justPanned) return; return selectZone(el.dataset.zone, false); }
     if (el.dataset.pick) { S.mapQ = ''; var si = $('#mapSearch'); if (si) si.value = ''; return selectZone(el.dataset.pick, true); }
@@ -1202,6 +1416,11 @@
     if (a === 'photospot') return focusPhotoArea();
     if (a === 'mapback') { S.sel = null; resetView(); return refreshMap(); }
     if (a === 'magic') return triggerSparkle(36);
+    if (a === 'surprise') return openSurprise(el.dataset.prev);
+    if (a === 'photoframe') return openPhotoFrame();
+    if (a === 'framepick') { var ff = $('#frameFile'); if (ff) ff.click(); return; }
+    if (a === 'framedl') return savePhotoFrame(false);
+    if (a === 'frameshare') return savePhotoFrame(true);
     if (a === 'install') {
       if (S.instPrompt) {
         S.instPrompt.prompt();
@@ -1232,6 +1451,13 @@
       S.fb.comment = e.target.value;
     }
   });
+  document.addEventListener('change', function (e) {
+    if (e.target.id === 'frameFile' && e.target.files && e.target.files[0]) {
+      var u = URL.createObjectURL(e.target.files[0]), im = new Image();
+      im.onload = function () { PF.img = im; renderPhotoFrame(); URL.revokeObjectURL(u); };
+      im.src = u;
+    }
+  });
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') { closeModal(); if (S.mapFs) setMapFullscreen(false); }
     if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset && e.target.dataset.zone) { e.preventDefault(); selectZone(e.target.dataset.zone, false); }
@@ -1246,7 +1472,7 @@
   });
 
   /* ---------- démarrage ---------- */
-  window.__HCM__ = { S: S, parseCSV: parseCSV, refresh: refresh, render: render, zoneById: zoneById, submitFeedback: submitFeedback, toggleFav: toggleFav, isParkStore: isParkStore, homeResultsHtml: homeResultsHtml };
+  window.__HCM__ = { S: S, parseCSV: parseCSV, refresh: refresh, render: render, zoneById: zoneById, submitFeedback: submitFeedback, toggleFav: toggleFav, isParkStore: isParkStore, homeResultsHtml: homeResultsHtml, openSurprise: openSurprise, openPhotoFrame: openPhotoFrame, buildIcs: buildIcs };
   try {
     var src = new URLSearchParams(location.search || '').get('src');
     if (src) track('visit_source', { source_tag: src });

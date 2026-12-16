@@ -1097,6 +1097,95 @@ iframe.form{width:100%;height:760px;border:1px solid var(--line);border-radius:1
 }
 @keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
 
+/* ---------- Stories du Marché (style Instagram) ---------- */
+.stories{
+  display:flex;gap:12px;overflow-x:auto;padding:12px 2px 6px;margin:4px 0 2px;
+  -webkit-overflow-scrolling:touch;scrollbar-width:none;
+}
+.stories::-webkit-scrollbar{display:none}
+.story{
+  flex:0 0 74px;display:flex;flex-direction:column;align-items:center;gap:6px;
+  text-decoration:none;border:0;background:transparent;padding:0;cursor:pointer;
+  font:inherit;color:var(--navy);text-align:center;
+  transition:transform .16s;
+}
+.story:active{transform:scale(.93)}
+.story-ring{
+  position:relative;width:62px;height:62px;border-radius:50%;padding:3px;
+  background:conic-gradient(from 140deg,var(--red),var(--gold),var(--red-bright),var(--gold-bright),var(--red));
+  box-shadow:0 6px 16px rgba(155,27,48,.22);
+  display:grid;place-items:center;
+}
+.story-ring.live{background:conic-gradient(from 140deg,#1f9d57,var(--gold),#34d399,#1f9d57)}
+.story-ring.park{background:conic-gradient(from 140deg,var(--navy),var(--gold),#285596,var(--navy))}
+.story-in{
+  width:100%;height:100%;border-radius:50%;background:#fffaf2;
+  border:2px solid #fff;display:grid;place-items:center;color:var(--red);
+}
+.story-ring.live .story-in{color:#15803d}
+.story-ring.park .story-in{color:var(--navy)}
+.story-in svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.story-lbl{
+  font-size:11.5px;font-weight:700;line-height:1.2;color:var(--ink);
+  max-width:74px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.story-dot{
+  position:absolute;top:2px;right:2px;width:12px;height:12px;border-radius:50%;
+  background:#22c55e;border:2px solid #fff;box-shadow:0 0 0 0 rgba(34,197,94,.7);
+  animation:pingDot 1.8s infinite;
+}
+
+/* ---------- Bouton Agenda (.ics) & Stand Surprise ---------- */
+.ev-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
+.cal-btn{
+  font:inherit;font-size:12px;font-weight:700;cursor:pointer;
+  background:#fffaf2;color:var(--navy);border:1px solid #dfd4c2;border-radius:999px;
+  padding:5px 11px;min-height:32px;display:inline-flex;align-items:center;gap:5px;
+  transition:background .18s,border-color .18s,transform .14s;
+}
+.cal-btn svg{width:13px;height:13px;stroke:var(--red);fill:none;stroke-width:2.1}
+.cal-btn:active{transform:scale(.95)}
+@media(hover:hover){.cal-btn:hover{background:#fdf0f1;border-color:var(--red)}}
+
+.ex-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px;flex-wrap:wrap}
+.surprise-btn{
+  font:inherit;font-size:13px;font-weight:800;cursor:pointer;
+  background:linear-gradient(135deg,var(--red),var(--red-dark));color:var(--gold-bright);
+  border:1px solid rgba(233,195,106,.75);border-radius:999px;
+  padding:8px 15px;min-height:40px;display:inline-flex;align-items:center;gap:7px;
+  box-shadow:0 4px 14px rgba(155,27,48,.24);
+  transition:transform .16s;
+}
+.surprise-btn svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2}
+.surprise-btn:active{transform:scale(.95)}
+.surprise-badge{
+  display:inline-flex;align-items:center;gap:5px;
+  padding:4px 12px;border-radius:999px;margin-bottom:8px;
+  background:linear-gradient(135deg,var(--gold-bright),var(--gold));
+  color:var(--dark);font-size:11.5px;font-weight:800;
+  animation:starPop .38s ease;
+}
+
+/* ---------- Cadre Photo Souvenir Noël ---------- */
+.frame-sheet{max-width:480px}
+.frame-formats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 12px}
+.frame-fmt{
+  font:inherit;font-size:13px;font-weight:700;cursor:pointer;
+  background:#fffaf3;color:var(--navy);border:1.5px solid var(--line);
+  border-radius:999px;padding:8px 10px;min-height:38px;
+}
+.frame-fmt.on{background:linear-gradient(135deg,var(--red),var(--red-dark));color:#fff;border-color:var(--red)}
+.frame-stage{
+  background:#1d080f;border-radius:18px;padding:10px;margin:8px auto 12px;
+  border:1.5px solid rgba(233,195,106,.6);box-shadow:var(--shadow-md);
+  display:flex;justify-content:center;align-items:center;
+}
+.frame-canvas{
+  display:block;max-width:100%;max-height:52vh;height:auto;width:auto;
+  border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.35);
+}
+.frame-file{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+
 /* ---------- Responsive Desktop ---------- */
 @media(min-width:740px){
   body{padding-bottom:0}
