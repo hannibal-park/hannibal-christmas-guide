@@ -9,9 +9,13 @@
   var S = {
     lang: 'fr', route: 'home', param: '',
     data: {}, err: {}, loading: false, loaded: false, updatedAt: null,
-    day: null, q: '', cat: 'all', sel: null, mapCat: 'all', mapQ: '', view: { k: 1, x: 0, y: 0 }, focusPending: false, justPanned: false
+    day: null, q: '', cat: 'all', loc: 'all', sel: null, mapCat: 'all', mapQ: '', mapFs: false,
+    view: { k: 1, x: 0, y: 0 }, focusPending: false, justPanned: false,
+    favs: [],
+    fb: { tab: 'quick', rating: 0, highlight: '', comment: '', sending: false, sent: false, err: '' }
   };
   try { var saved = localStorage.getItem('hcm_lang'); if (saved === 'fr' || saved === 'ar') S.lang = saved; } catch (e) {}
+  try { var sf = JSON.parse(localStorage.getItem('hcm_favs') || '[]'); if (Array.isArray(sf)) S.favs = sf.map(String); } catch (e) {}
 
   /* ---------- utilitaires ---------- */
   var t = function (k) { return (I[S.lang] && I[S.lang][k]) || I.fr[k] || k; };
@@ -31,6 +35,27 @@
   var rows = function (k) { return S.data[k] || []; };
   var failed = function (k) { return !!S.err[k] && !S.data[k]; };   // échec sans aucune donnée valide
   var isPhotoSpot = function (id) { return (C.PHOTO_SPOTS || ['SL-05', 'SL-06']).indexOf(id) >= 0; };
+  var isFav = function (id) { return S.favs.indexOf(String(id)) >= 0; };
+  function toggleFav(id) {
+    id = String(id || ''); if (!id) return;
+    var i = S.favs.indexOf(id);
+    if (i >= 0) { S.favs.splice(i, 1); showToast(t('favRemovedToast')); }
+    else { S.favs.push(id); showToast(t('favAddedToast')); }
+    try { localStorage.setItem('hcm_favs', JSON.stringify(S.favs)); } catch (e) {}
+  }
+  function shareItem(name, hashPath) {
+    var base = location.href.split('#')[0];
+    var url = base + (hashPath || '#/exhibitors');
+    var text = t('shareText').replace('{name}', name || t('brand'));
+    if (navigator.share) {
+      navigator.share({ title: name || t('brand'), text: text, url: url }).catch(function () {});
+      return;
+    }
+    var full = text + ' ' + url;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(full).then(function () { showToast(t('shareCopied')); }).catch(function () { showToast(t('shareCopied')); });
+    } else showToast(t('shareCopied'));
+  }
 
   var toastTimer = null;
   function showToast(msg) {
@@ -92,10 +117,31 @@
   function busy(b) { var r = $('#btnRefresh'); if (r) r.classList.toggle('spin', !!b); }
 
   /* ---------- données visibles (seul le contenu validé est affiché) ---------- */
+  function isParkType(st) {
+    var s = norm(st);
+    return s.indexOf('park') >= 0 || s.indexOf('parc') >= 0 || s.indexOf('hors plan') >= 0 || s.indexOf('boutique') >= 0;
+  }
+  function isParkId(id) {
+    var u = String(id || '').trim().toUpperCase();
+    return (C.PARK_PREFIXES || ['PARK', 'HP-', 'PARC']).some(function (p) { return u.indexOf(p) === 0; });
+  }
+  function isParkStore(x) {
+    if (!x) return false;
+    var sid = String(x.stand_id || '').trim();
+    if (isParkType(x.stand_type) || isParkId(sid)) return true;
+    return sid ? !zoneById[sid] : false;
+  }
+  function exKey(x) { return x._key || x.stand_id; }
   function visibleExhibitors() {
-    return rows('exhibitors').filter(function (x) {
-      return norm(x.status) === 'confirmed' && x.stand_id && (x.brand_name_fr || x.brand_name_ar);
+    var out = [];
+    rows('exhibitors').forEach(function (x, idx) {
+      if (norm(x.status) !== 'confirmed' || !(x.brand_name_fr || x.brand_name_ar)) return;
+      if (!x.stand_id && !isParkType(x.stand_type)) return;
+      x._park = isParkStore(x);
+      x._key = x.stand_id || ('PARK-' + (idx + 1));
+      out.push(x);
     });
+    return out;
   }
   function visiblePlanning() {
     return rows('planning').filter(function (a) {
@@ -160,7 +206,10 @@
     parking: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M9 17V7h4a3 3 0 0 1 0 6H9"/></svg>',
     compass: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polygon points="16.2 7.8 14.1 14.1 7.8 16.2 9.9 9.9"/></svg>',
     phone: '<svg viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.8a2 2 0 0 1-.4 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.2a2 2 0 0 1 2.1-.4c.8.3 1.8.6 2.8.7a2 2 0 0 1 1.7 1.9Z"/></svg>',
-    share: '<svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.6" y1="13.5" x2="15.4" y2="17.5"/><line x1="15.4" y1="6.5" x2="8.6" y2="10.5"/></svg>'
+    share: '<svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.6" y1="13.5" x2="15.4" y2="17.5"/><line x1="15.4" y1="6.5" x2="8.6" y2="10.5"/></svg>',
+    heart: '<svg viewBox="0 0 24 24"><path d="M12 21s-7-4.5-9.3-8.7C.9 8.9 2.7 4.8 6.5 4.2c2.2-.3 4.3.7 5.5 2.4 1.2-1.7 3.3-2.7 5.5-2.4 3.8.6 5.6 4.7 3.8 8.1C19 16.5 12 21 12 21Z"/></svg>',
+    expand: '<svg viewBox="0 0 24 24"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>',
+    park: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><line x1="12" y1="3" x2="12" y2="10"/><line x1="4.2" y1="16.5" x2="10.3" y2="13"/><line x1="19.8" y1="16.5" x2="13.7" y2="13"/><path d="M8 21h8"/></svg>'
   };
 
   var TILE_TONE = { map: '', exhibitors: '', program: 'tone-gold', info: 'tone-navy', food: 'tone-pine', experiences: '', feedback: 'tone-gold' };
@@ -185,10 +234,15 @@
       (u ? '<img src="' + esc(u) + '" alt="' + esc(name) + '" loading="lazy" data-fb="1">' : '<span class="ph">' + ini + '</span>') + '</div>';
   }
   function exCard(x) {
-    return '<button class="card" data-stand="' + esc(x.stand_id) + '">' + logoBox(x) +
+    var k = exKey(x), fav = isFav(k);
+    var tagHtml = x._park
+      ? '<span class="tag park-tag">🎡 ' + esc(t('parkBadge')) + '</span>'
+      : '<span class="tag">' + esc(x.stand_id) + '</span>';
+    return '<div class="card-wrap"><button class="card" data-stand="' + esc(k) + '">' + logoBox(x) +
       '<div class="cbody"><b>' + esc(loc(x, 'brand_name')) + '</b>' +
       '<div class="small">' + esc(loc(x, 'category')) + '</div>' +
-      '<span class="tag">' + esc(x.stand_id) + '</span></div></button>';
+      tagHtml + '</div></button>' +
+      '<button class="fav-btn' + (fav ? ' on' : '') + '" type="button" data-fav="' + esc(k) + '" aria-pressed="' + fav + '" aria-label="' + esc(t(fav ? 'favRemove' : 'favAdd')) + '">' + SVG_ICON.heart + '</button></div>';
   }
   function wireImages(root) {
     Array.prototype.forEach.call(root.querySelectorAll('img[data-fb]'), function (img) {
@@ -201,15 +255,26 @@
   }
 
   /* ---------- vues ---------- */
-  function heroStatusHtml() {
+  function heroCountdownHtml() {
     var tn = tunisNow(), first = C.EVENT_DATES[0], last = C.EVENT_DATES[C.EVENT_DATES.length - 1];
     if (tn.date >= first && tn.date <= last) {
       return '<div class="status-pill"><span class="dot" aria-hidden="true"></span><span>' + esc(t('countdownLive')) + '</span></div>';
     }
     if (tn.date < first) {
-      var d = daysDiff(tn.date, first);
-      var label = d === 0 ? t('countdownToday') : (d === 1 ? t('countdownTomorrow') : t('countdownDays').replace('{n}', d));
-      return '<div class="status-pill"><span>✨ ' + esc(label) + '</span></div>';
+      var targetMs = Date.parse(first + 'T11:00:00+01:00');
+      var diff = Math.max(0, targetMs - nowDate().getTime());
+      var sec = Math.floor(diff / 1000);
+      var dd = Math.floor(sec / 86400);
+      var hh = Math.floor((sec % 86400) / 3600);
+      var mm = Math.floor((sec % 3600) / 60);
+      var ss = sec % 60;
+      var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+      return '<div class="cd-grid" aria-label="' + esc(t('dates')) + '">' +
+        '<div class="cd-box"><span class="cd-num">' + pad(dd) + '</span><span class="cd-lbl">' + esc(t('cdDays')) + '</span></div>' +
+        '<div class="cd-box"><span class="cd-num">' + pad(hh) + '</span><span class="cd-lbl">' + esc(t('cdHours')) + '</span></div>' +
+        '<div class="cd-box"><span class="cd-num">' + pad(mm) + '</span><span class="cd-lbl">' + esc(t('cdMin')) + '</span></div>' +
+        '<div class="cd-box"><span class="cd-num">' + pad(ss) + '</span><span class="cd-lbl">' + esc(t('cdSec')) + '</span></div>' +
+        '</div>';
     }
     return '';
   }
@@ -227,6 +292,21 @@
       '</section>';
   }
 
+  function parkSpotlightHtml() {
+    var n = visibleExhibitors().filter(function (x) { return x._park; }).length;
+    if (!n) return '';
+    return '<section class="park-spotlight">' +
+      '<div class="park-spotlight-info">' +
+      '<div class="park-ico" aria-hidden="true">' + SVG_ICON.park + '</div>' +
+      '<div>' +
+      '<span class="photo-spotlight-badge">' + esc(t('parkSpotBadge')) + ' · ' + n + '</span>' +
+      '<h3>' + esc(t('parkSpotTitle')) + '</h3>' +
+      '<p>' + esc(t('parkSpotSub')) + '</p>' +
+      '</div></div>' +
+      '<a class="btn sm gold" href="#/park">' + esc(t('parkSpotCta')) + '</a>' +
+      '</section>';
+  }
+
   function viewHome() {
     var bulbs = new Array(19).join('<i></i>');
     var ornaments = '<div class="hero-ornaments" aria-hidden="true">' +
@@ -234,23 +314,26 @@
       '<span class="orn o2">' + SVG_ICON.star + '</span>' +
       '<span class="orn o3">' + SVG_ICON.gift + '</span>' +
       '<span class="orn o4">' + SVG_ICON.bell + '</span></div>';
+    var parkN = visibleExhibitors().filter(function (x) { return x._park; }).length;
     var h = '<section class="hero">' +
       '<div class="garland" aria-hidden="true">' + bulbs + '</div>' +
       ornaments +
       '<div class="hero-inner">' +
       '<div class="logo-badge"><img src="assets/logo-hannibal-park.png" alt="Hannibal Park" data-fb="1"></div>' +
-      '<div>' + heroStatusHtml() + '</div>' +
       '<div class="brand">' + t('presents') + '</div>' +
       '<h1>HANNIBAL<br>CHRISTMAS MARKET</h1>' +
       '<div class="subt">' + t('sub') + '</div>' +
       '<p class="slogan" dir="ltr">' + t('slogan') + '</p>' +
+      '<div id="heroCountdown">' + heroCountdownHtml() + '</div>' +
       '<div class="hero-meta"><span class="dates">' + SVG_ICON.experiences + ' ' + t('dates') + '</span><span class="venue-pill">' + SVG_ICON.pin + ' ' + t('venue') + '</span></div>' +
+      '<div class="hero-stats"><span>' + esc(t('statStands')) + '</span><i></i><span>' + esc(t('statDays')) + '</span><i></i><span>' + esc(t('statFree')) + '</span>' +
+      (parkN ? '<i></i><span>+ ' + parkN + ' ' + esc(t('parkSpotBadge')) + '</span>' : '') + '</div>' +
       '<div class="hero-ctas">' +
       '<a class="btn-hero-gold" href="#/map">' + SVG_ICON.map + ' ' + esc(t('tMap')) + '</a>' +
       '<a class="btn-hero-glass" href="#/program">' + SVG_ICON.star + ' ' + esc(t('tProgram')) + '</a>' +
       '</div></div></section>';
 
-    h += newsBox() + nowBox() + photoSpotlightHtml();
+    h += newsBox() + nowBox() + photoSpotlightHtml() + parkSpotlightHtml();
 
     h += '<div class="grid">' + ['map', 'exhibitors', 'program', 'info', 'food', 'experiences', 'feedback'].map(function (k, idx) {
       var cls = 'tile' + (k === 'map' ? ' featured' : '');
@@ -289,9 +372,18 @@
     var h = head;
     if (!live.length) h += '<p class="msg">' + t('nowNoSchedule') + '</p>';
     else {
-      nowL.forEach(function (a) { h += '<div class="event live"><span class="pill">' + t('now') + '</span> <b>' + esc(loc(a, 'activity')) + '</b><div class="small">' + esc(loc(a, 'location')) + '</div></div>'; });
+      nowL.forEach(function (a) {
+        var s = toMin(a.start_time), e = toMin(a.end_time), end = (e != null && e > s) ? e : s + C.DEFAULT_DURATION_MIN;
+        var pct = Math.max(4, Math.min(100, Math.round((tn.min - s) / Math.max(1, end - s) * 100)));
+        var rem = Math.max(1, end - tn.min);
+        h += '<div class="event live"><div class="etop"><span class="pill">' + t('now') + '</span><span class="small">' + esc(t('nowRemaining').replace('{n}', rem)) + '</span></div><b>' + esc(loc(a, 'activity')) + '</b><div class="small meta-row">' + SVG_ICON.pin + ' ' + esc(loc(a, 'location')) + '</div><div class="now-bar"><div class="now-bar-fill" style="width:' + pct + '%"></div></div></div>';
+      });
       if (!nowL.length) h += '<p class="msg">' + t('nowNone') + '</p>';
-      if (nxt) h += '<div class="event"><span class="pill alt">' + t('next') + '</span> <b>' + esc(loc(nxt, 'activity')) + '</b> · ' + t('at') + ' ' + hhmm(nxt.start_time) + '<div class="small">' + esc(loc(nxt, 'location')) + '</div></div>';
+      if (nxt) {
+        var diffM = toMin(nxt.start_time) - tn.min;
+        var inStr = diffM > 0 && diffM <= 180 ? ' · ' + esc(t('nowInMin').replace('{n}', diffM)) : '';
+        h += '<div class="event"><span class="pill alt">' + t('next') + '</span> <b>' + esc(loc(nxt, 'activity')) + '</b> · ' + t('at') + ' ' + hhmm(nxt.start_time) + inStr + '<div class="small meta-row">' + SVG_ICON.pin + ' ' + esc(loc(nxt, 'location')) + '</div></div>';
+      }
     }
     return h + foot;
   }
@@ -303,7 +395,11 @@
   var TYPE_KEY = { normal: 'typeNormal', ilot: 'typeIlot', libre: 'typeLibre' };
   var P = { ptrs: {}, start: null, moved: false, startDist: 0, startK: 1 };
 
-  function confirmedMap() { var m = {}; visibleExhibitors().forEach(function (x) { m[x.stand_id] = x; }); return m; }
+  function confirmedMap() {
+    var m = {};
+    visibleExhibitors().forEach(function (x) { if (!x._park && zoneById[x.stand_id]) m[x.stand_id] = x; });
+    return m;
+  }
 
   function photoBadgeSvg(z) {
     var cx = z.x + z.w / 2, cy = z.y + z.h - 13;
@@ -317,7 +413,7 @@
     var ex = confirmedMap(), f = S.mapCat !== 'all', sel = '', overlays = '';
     var out = ZONES.map(function (z) {
       var e = ex[z.id], ps = isPhotoSpot(z.id), cls = 'zone' + (e ? ' occ' : '') + (ps ? ' photo' : '');
-      if (f) cls += (e && e.category_fr === S.mapCat) ? ' match' : ' dim';
+      if (f) cls += (e && norm(e.category_fr) === norm(S.mapCat)) ? ' match' : ' dim';
       var label = z.id + (e ? ' – ' + loc(e, 'brand_name') : (ps ? ' – ' + t('photoSpotTitle') : ''));
       var r = '<rect class="' + cls + (S.sel === z.id ? ' sel' : '') + '" data-zone="' + z.id + '" x="' + z.x + '" y="' + z.y + '" width="' + z.w + '" height="' + z.h +
         '" rx="1.2" tabindex="0" role="button" aria-label="' + esc(label) + '"><title>' + esc(label) + '</title></rect>';
@@ -328,7 +424,7 @@
     return out + sel + overlays;            // zone sélectionnée au-dessus, badges photo par-dessus sans bloquer le clic
   }
   function mapChips() {
-    var base = visibleExhibitors();
+    var base = visibleExhibitors().filter(function (x) { return !x._park; });
     return base.length ? chipsHtml(base, S.mapCat, 'data-mapcat') : '';
   }
   function resultsHtml(q) {
@@ -342,7 +438,11 @@
       return norm([x.brand_name_fr, x.brand_name_ar, x.category_fr, x.category_ar, x.stand_id].join(' ')).indexOf(q) >= 0;
     })).slice(0, 8);
     list.forEach(function (x) {
-      hits.push('<button class="res" data-pick="' + esc(x.stand_id) + '"><b>' + esc(loc(x, 'brand_name')) + '</b><span class="tag">' + esc(x.stand_id) + '</span></button>');
+      if (x._park) {
+        hits.push('<button class="res" data-stand="' + esc(exKey(x)) + '"><b>' + esc(loc(x, 'brand_name')) + '</b><span class="tag park-tag">🎡 ' + esc(t('locPark')) + '</span></button>');
+      } else {
+        hits.push('<button class="res" data-pick="' + esc(x.stand_id) + '"><b>' + esc(loc(x, 'brand_name')) + '</b><span class="tag">' + esc(x.stand_id) + '</span></button>');
+      }
     });
     if (!hits.length) return '<div class="res none">' + t('noResult') + '</div>';
     return hits.join('');
@@ -353,12 +453,17 @@
     var h = '<div class="panel standcard' + (ps && !e ? ' photo-spot' : '') + '">';
     if (e) {
       var ig = safeUrl(e.instagram_url), web = safeUrl(e.website_url), d = loc(e, 'description');
-      h += '<div class="sc-head">' + logoBox(e, true) + '<div><h3>' + esc(loc(e, 'brand_name')) + '</h3><span class="tag">' + esc(z.id) + '</span>' +
+      var k = exKey(e), fav = isFav(k), name = loc(e, 'brand_name');
+      h += '<div class="sc-head">' + logoBox(e, true) + '<div><h3>' + esc(name) + '</h3><span class="tag">' + esc(z.id) + '</span>' +
         (ps ? ' <span class="tag photo-tag">📸 ' + esc(t('photoSpotBadge')) + '</span>' : '') + '</div></div>' +
         (e.category_fr ? '<div class="kv"><span>' + t('category') + '</span><b>' + esc(loc(e, 'category')) + '</b></div>' : '') +
         (d ? '<p>' + esc(d) + '</p>' : '') +
-        ((ig || web) ? '<div class="actions">' + (ig ? '<a class="btn sm" href="' + esc(ig) + '" target="_blank" rel="noopener">' + t('instagram') + '</a>' : '') +
-          (web ? '<a class="btn sm" href="' + esc(web) + '" target="_blank" rel="noopener">' + t('website') + '</a>' : '') + '</div>' : '');
+        '<div class="actions">' +
+        (ig ? '<a class="btn sm" href="' + esc(ig) + '" target="_blank" rel="noopener">' + t('instagram') + '</a>' : '') +
+        (web ? '<a class="btn sm" href="' + esc(web) + '" target="_blank" rel="noopener">' + t('website') + '</a>' : '') +
+        '<button class="btn sm" type="button" data-fav="' + esc(k) + '">' + (fav ? '♥ ' : '♡ ') + esc(t(fav ? 'favRemove' : 'favAdd')) + '</button>' +
+        '<button class="btn sm" type="button" data-share="' + esc(name) + '" data-sharehash="#/map/' + esc(z.id) + '">' + SVG_ICON.share + ' ' + esc(t('shareBtn')) + '</button>' +
+        '</div>';
     } else if (ps) {
       var m = infoMap(), igInfo = m.instagram_url && norm(m.instagram_url.status) === 'confirmed' ? safeUrl(m.instagram_url.value_fr || m.instagram_url.value_ar) : '';
       h += '<div class="sc-head"><div class="logo big photo-ico" aria-hidden="true">' + SVG_ICON.camera + '</div>' +
@@ -366,7 +471,10 @@
         '<span class="tag photo-tag">' + esc(z.id) + '</span> <span class="small">' + esc(t(TYPE_KEY[z.type])) + '</span></div></div>' +
         '<p>' + esc(t('photoSpotDesc')) + '</p>' +
         '<div class="photo-tip">✨ ' + esc(t('photoSpotTip')) + '</div>' +
-        (igInfo ? '<div class="actions"><a class="btn sm navy" href="' + esc(igInfo) + '" target="_blank" rel="noopener">📸 @hannibalpark_sousse</a></div>' : '');
+        '<div class="actions">' +
+        (igInfo ? '<a class="btn sm navy" href="' + esc(igInfo) + '" target="_blank" rel="noopener">📸 @hannibalpark_sousse</a>' : '') +
+        '<button class="btn sm" type="button" data-share="' + esc(t('photoSpotTitle')) + '" data-sharehash="#/map/' + esc(z.id) + '">' + SVG_ICON.share + ' ' + esc(t('shareBtn')) + '</button>' +
+        '</div>';
     } else {
       h += '<div class="sc-head"><div class="logo big"><span class="ph">?</span></div><div><h3>' + t('stand') + ' ' + esc(z.id) + '</h3><span class="small">' + t(TYPE_KEY[z.type]) + '</span></div></div><p class="muted">' + t('standSoon') + '</p>';
     }
@@ -378,12 +486,17 @@
       '<div class="searchbox"><input id="mapSearch" class="search" type="search" placeholder="' + esc(t('mapSearch')) + '" value="' + esc(S.mapQ) + '" autocomplete="off"><div id="mapResults" class="results">' + resultsHtml(S.mapQ) + '</div></div>' +
       '<div class="chips" id="mapChips">' + mapChips() + '</div>' +
       '<div class="map-toolbar">' +
-      '<div class="zoombar"><button class="btn sm" data-act="zout" aria-label="' + t('zoomOut') + '">−</button><button class="btn sm" data-act="zin" aria-label="' + t('zoomIn') + '">+</button><button class="btn sm" data-act="zreset">' + t('zoomReset') + '</button></div>' +
+      '<div class="zoombar"><button class="btn sm" data-act="zout" aria-label="' + t('zoomOut') + '">−</button><button class="btn sm" data-act="zin" aria-label="' + t('zoomIn') + '">+</button><button class="btn sm" data-act="zreset">' + t('zoomReset') + '</button><button class="btn sm" data-act="mapfs">' + SVG_ICON.expand + ' ' + esc(t('mapFullscreen')) + '</button></div>' +
       '<button class="photo-jump-btn" type="button" data-act="photospot">' + SVG_ICON.camera + ' <span>' + esc(t('photoSpotBtn').replace(/^📸\s*/, '')) + '</span></button>' +
       '</div>' +
       '<p class="small hint">' + t('mapHint') + '</p>' +
-      '<div class="mapview" id="mapview" dir="ltr"><div class="mapstage" id="mapstage"><img src="assets/implantation-plan.png" alt="Plan du marché – Hannibal Christmas Market" draggable="false">' +
+      '<div class="mapview' + (S.mapFs ? ' fs' : '') + '" id="mapview" dir="ltr"><div class="mapstage" id="mapstage"><img src="assets/implantation-plan.png" alt="Plan du marché – Hannibal Christmas Market" draggable="false">' +
       '<svg class="zones" id="zones" viewBox="0 0 ' + VB[0] + ' ' + VB[1] + '" preserveAspectRatio="none">' + zonesHtml() + '</svg></div></div>' +
+      '<div class="fs-controls">' +
+      '<div class="fs-group"><button class="btn sm" data-act="zout" aria-label="' + t('zoomOut') + '">−</button><button class="btn sm" data-act="zin" aria-label="' + t('zoomIn') + '">+</button><button class="btn sm" data-act="zreset">' + t('zoomReset') + '</button><button class="btn sm gold" data-act="photospot">📸</button></div>' +
+      '<button class="btn sm crimson" data-act="mapfs">✕ ' + esc(t('mapExitFullscreen')) + '</button>' +
+      '</div>' +
+      '<div class="fs-peek" id="fsPeek">' + (S.sel ? standPanelHtml() : '') + '</div>' +
       '<div class="legend"><span><i class="lg occ"></i>' + t('legendOcc') + '</span><span><i class="lg photo"></i>' + t('legendPhoto') + '</span><span><i class="lg sel"></i>' + t('legendSel') + '</span><span><i class="lg"></i>' + t('legendFree') + '</span></div>' +
       '<div id="standPanel">' + standPanelHtml() + '</div>';
     return h;
@@ -391,8 +504,17 @@
   function refreshMap() {
     var z = $('#zones'); if (z) z.innerHTML = zonesHtml();
     var c = $('#mapChips'); if (c) c.innerHTML = mapChips();
-    var p = $('#standPanel'); if (p) { p.innerHTML = standPanelHtml(); wireImages(p); }
+    var sp = standPanelHtml();
+    var p = $('#standPanel'); if (p) { p.innerHTML = sp; wireImages(p); }
+    var fp = $('#fsPeek'); if (fp) { fp.innerHTML = S.sel ? sp : ''; wireImages(fp); }
     var r = $('#mapResults'); if (r) r.innerHTML = resultsHtml(S.mapQ);
+  }
+  function setMapFullscreen(on) {
+    S.mapFs = !!on;
+    var m = mv(); if (m) m.classList.toggle('fs', S.mapFs);
+    document.body.classList.toggle('noscroll', S.mapFs);
+    refreshMap();
+    applyView(false);
   }
 
   /* zoom / déplacement (souris, doigt, pincement) */
@@ -480,13 +602,24 @@
     if (S.focusPending && S.sel) { S.focusPending = false; focusZone(S.sel, 3); } else applyView(false);
   }
 
+  function locTabsHtml() {
+    return '<div class="loc-tabs" id="locTabs" role="tablist">' +
+      [['all', 'locAll'], ['tent', 'locTent'], ['park', 'locPark']].map(function (p) {
+        return '<button class="loc-tab' + (S.loc === p[0] ? ' on' : '') + '" type="button" role="tab" data-loc="' + p[0] + '">' + esc(t(p[1])) + '</button>';
+      }).join('') + '</div>';
+  }
+  function isFoodEx(x) {
+    var cat = norm(x.category_fr);
+    return C.FOOD_CATEGORIES.some(function (fc) { return norm(fc) === cat; });
+  }
   function viewExhibitors(foodOnly) {
     var h = vtHtml(foodOnly ? 'food' : 'exhibitors', esc(t(foodOnly ? 'tFood' : 'tExhibitors')));
     if (failed('exhibitors')) return h + errBox();
     var base = visibleExhibitors();
-    if (foodOnly) base = base.filter(function (x) { return C.FOOD_CATEGORIES.indexOf(x.category_fr) >= 0; });
+    if (foodOnly) base = base.filter(isFoodEx);
     if (!base.length) return h + '<div class="empty">' + t(foodOnly ? 'noFood' : 'noExhibitors') + '</div>';
     if (!foodOnly) {
+      h += locTabsHtml();
       h += '<input id="search" class="search" type="search" placeholder="' + esc(t('search')) + '" value="' + esc(S.q) + '" autocomplete="off">';
       h += '<div class="chips" id="chips">' + chipsHtml(base) + '</div>';
     }
@@ -494,20 +627,42 @@
   }
   function chipsHtml(base, cur, attr) {
     cur = cur || S.cat; attr = attr || 'data-cat';
-    var present = {}; base.forEach(function (x) { if (x.category_fr) present[x.category_fr] = 1; });
-    var cats = rows('categories').filter(function (c) { return norm(c.status) === 'active' && present[c.category_fr]; });
-    if (!cats.length) cats = Object.keys(present).map(function (n) { return { category_fr: n, category_ar: '', icon: '' }; });
+    var present = {}, labelMap = {};
+    base.forEach(function (x) {
+      if (!x.category_fr) return;
+      var nk = norm(x.category_fr);
+      present[nk] = x.category_fr;
+      if (!labelMap[nk]) labelMap[nk] = { category_fr: x.category_fr, category_ar: x.category_ar || '', icon: '' };
+    });
+    var cats = [], seen = {};
+    rows('categories').forEach(function (c) {
+      var nk = norm(c.category_fr);
+      if (norm(c.status) === 'active' && present[nk] && !seen[nk]) {
+        seen[nk] = 1;
+        cats.push(c);
+      }
+    });
+    Object.keys(present).forEach(function (nk) {
+      if (!seen[nk]) { seen[nk] = 1; cats.push(labelMap[nk]); }
+    });
     var h = '<button class="chip' + (cur === 'all' ? ' on' : '') + '" ' + attr + '="all">' + t('all') + '</button>';
+    if (attr === 'data-cat' && (S.favs.length || cur === 'fav')) {
+      h += '<button class="chip fav-chip' + (cur === 'fav' ? ' on' : '') + '" data-cat="fav">♥ ' + esc(t('favFilter')) + ' (' + S.favs.length + ')</button>';
+    }
     cats.forEach(function (c) {
-      h += '<button class="chip' + (cur === c.category_fr ? ' on' : '') + '" ' + attr + '="' + esc(c.category_fr) + '">' + esc(c.icon || '') + ' ' + esc(loc(c, 'category')) + '</button>';
+      h += '<button class="chip' + (norm(cur) === norm(c.category_fr) ? ' on' : '') + '" ' + attr + '="' + esc(c.category_fr) + '">' + esc(c.icon || '') + ' ' + esc(loc(c, 'category')) + '</button>';
     });
     return h;
   }
   function exListHtml(base, foodOnly) {
     var q = norm(S.q), list = base;
     if (!foodOnly) {
-      if (S.cat !== 'all') list = list.filter(function (x) { return x.category_fr === S.cat; });
-      if (q) list = list.filter(function (x) { return norm([x.brand_name_fr, x.brand_name_ar, x.category_fr, x.category_ar, x.stand_id].join(' ')).indexOf(q) >= 0; });
+      if (S.loc === 'tent') list = list.filter(function (x) { return !x._park; });
+      else if (S.loc === 'park') list = list.filter(function (x) { return x._park; });
+      if (S.loc === 'park' && !list.length) return '<div class="empty">' + t('parkEmpty') + '</div>';
+      if (S.cat === 'fav') list = list.filter(function (x) { return isFav(exKey(x)); });
+      else if (S.cat !== 'all') list = list.filter(function (x) { return norm(x.category_fr) === norm(S.cat); });
+      if (q) list = list.filter(function (x) { return norm([x.brand_name_fr, x.brand_name_ar, x.category_fr, x.category_ar, x.stand_id, x._park ? t('locPark') : ''].join(' ')).indexOf(q) >= 0; });
     }
     if (!list.length) return '<div class="empty">' + t('noResult') + '</div>';
     return sortByName(list).map(exCard).join('');
@@ -591,37 +746,144 @@
     return h;
   }
 
+  function fbResponseUrl(u) {
+    try {
+      var x = new URL(u);
+      return x.origin + x.pathname.replace(/\/viewform\/?$/, '/formResponse');
+    } catch (e) { return ''; }
+  }
+  function fbEmbedUrl(u) {
+    try {
+      var x = new URL(u);
+      x.searchParams.delete('usp');
+      x.searchParams.set('embedded', 'true');
+      return x.toString();
+    } catch (e) { return u + (u.indexOf('?') >= 0 ? '&' : '?') + 'embedded=true'; }
+  }
+  var HL_ICON = {
+    'Stands & Artisans': 'exhibitors',
+    'Espace Photo Noël': 'camera',
+    'Animations': 'experiences',
+    'Food & Drinks': 'food',
+    'Décoration & Ambiance': 'star'
+  };
+  function fbBodyHtml() {
+    var f = safeUrl(C.FEEDBACK_FORM_URL), cfg = C.FEEDBACK_FIELDS;
+    if (!f) return '<div class="empty">' + t('feedbackSoon') + '</div>';
+    var hasQuick = !!(cfg && cfg.rating && cfg.highlight && fbResponseUrl(f));
+    if (!hasQuick || S.fb.tab === 'form') {
+      var emb = fbEmbedUrl(f);
+      return (hasQuick ? fbTabsHtml() : '') +
+        '<div class="fb-card"><div class="actions" style="justify-content:flex-start;margin-top:0;margin-bottom:10px">' +
+        '<a class="btn gold sm" href="' + esc(f) + '" target="_blank" rel="noopener">' + SVG_ICON.share + ' ' + t('feedbackOpen') + '</a></div>' +
+        '<iframe class="form" src="' + esc(emb) + '" title="Feedback" loading="lazy"></iframe></div>';
+    }
+    var h = fbTabsHtml() + '<div class="fb-card">';
+    if (S.fb.sent) {
+      return h + '<div class="fb-thanks">' +
+        '<div class="fb-thanks-ico" aria-hidden="true">' + SVG_ICON.star + '</div>' +
+        '<h3>' + esc(t('fbThanksTitle')) + '</h3>' +
+        '<p class="muted" style="text-align:center">' + esc(t('fbThanksMsg')) + '</p>' +
+        '<div class="actions"><button class="btn gold sm" type="button" data-act="fbreset">' + esc(t('fbAgain')) + '</button>' +
+        '<a class="btn sm" href="' + esc(f) + '" target="_blank" rel="noopener">' + esc(t('feedbackOpen')) + '</a></div>' +
+        '</div></div>';
+    }
+    var starsText = (I[S.lang] && I[S.lang].fbStars) || I.fr.fbStars;
+    var hlLabels = (I[S.lang] && I[S.lang].fbHighlightLabels) || {};
+    var hlList = cfg.highlights || [];
+    h += '<h3>' + SVG_ICON.star + ' ' + esc(t('fbQuickTitle')) + '</h3>' +
+      '<label class="fb-label">' + esc(t('fbRatingQ')) + '</label>' +
+      '<div class="fb-stars" role="radiogroup" aria-label="' + esc(t('fbRatingQ')) + '">' +
+      [1, 2, 3, 4, 5].map(function (n) {
+        var lit = n <= S.fb.rating, act = n === S.fb.rating;
+        return '<button class="fb-star' + (lit ? ' lit' : '') + (act ? ' active' : '') + '" type="button" data-fbrate="' + n + '" role="radio" aria-checked="' + act + '" aria-label="' + n + '/5">' + SVG_ICON.star + '</button>';
+      }).join('') + '</div>' +
+      (S.fb.rating ? '<div class="fb-star-hint">' + S.fb.rating + '/5 · ' + esc(starsText[S.fb.rating - 1] || '') + '</div>' : '') +
+      '<label class="fb-label">' + esc(t('fbHighlightQ')) + '</label>' +
+      '<div class="fb-pills" role="radiogroup" aria-label="' + esc(t('fbHighlightQ')) + '">' +
+      hlList.map(function (val) {
+        var on = S.fb.highlight === val, ico = SVG_ICON[HL_ICON[val] || 'star'] || SVG_ICON.star;
+        return '<button class="fb-pill' + (on ? ' on' : '') + '" type="button" data-fbhl="' + esc(val) + '" role="radio" aria-checked="' + on + '">' + ico + '<span>' + esc(hlLabels[val] || val) + '</span></button>';
+      }).join('') + '</div>' +
+      '<label class="fb-label" for="fbComment">' + esc(t('fbCommentQ')) + '</label>' +
+      '<textarea id="fbComment" class="fb-textarea" placeholder="' + esc(t('fbCommentPh')) + '">' + esc(S.fb.comment) + '</textarea>' +
+      (S.fb.err ? '<div class="fb-err" role="alert">' + esc(S.fb.err) + '</div>' : '') +
+      '<div class="fb-submit-row">' +
+      '<button class="btn gold" type="button" data-act="fbsubmit"' + (S.fb.sending ? ' disabled' : '') + '>' + SVG_ICON.feedback + ' ' + esc(S.fb.sending ? t('fbSending') : t('fbSubmit')) + '</button>' +
+      '<a class="btn sm" href="' + esc(f) + '" target="_blank" rel="noopener">' + esc(t('feedbackOpen')) + '</a>' +
+      '</div></div>';
+    return h;
+  }
+  function fbTabsHtml() {
+    return '<div class="fb-tabs" role="tablist">' +
+      '<button class="fb-tab' + (S.fb.tab === 'quick' ? ' on' : '') + '" type="button" role="tab" data-fbtab="quick">' + SVG_ICON.star + ' <span>' + esc(t('fbTabQuick')) + '</span></button>' +
+      '<button class="fb-tab' + (S.fb.tab === 'form' ? ' on' : '') + '" type="button" role="tab" data-fbtab="form">' + SVG_ICON.program + ' <span>' + esc(t('fbTabForm')) + '</span></button>' +
+      '</div>';
+  }
+  function refreshFb() { var w = $('#fbWrap'); if (w) w.innerHTML = fbBodyHtml(); }
+  function submitFeedback() {
+    if (S.fb.sending) return Promise.resolve();
+    if (!S.fb.rating || S.fb.rating < 1 || S.fb.rating > 5) { S.fb.err = t('fbNeedRating'); refreshFb(); return Promise.resolve(); }
+    if (!S.fb.highlight) { S.fb.err = t('fbNeedHighlight'); refreshFb(); return Promise.resolve(); }
+    var f = safeUrl(C.FEEDBACK_FORM_URL), url = fbResponseUrl(f), cfg = C.FEEDBACK_FIELDS;
+    if (!url || !cfg) { S.fb.err = t('fbError'); refreshFb(); return Promise.resolve(); }
+    var body = new URLSearchParams();
+    body.set(cfg.rating, String(S.fb.rating));
+    body.set(cfg.highlight, S.fb.highlight);
+    if (cfg.comment && S.fb.comment.trim()) body.set(cfg.comment, S.fb.comment.trim());
+    S.fb.sending = true; S.fb.err = ''; refreshFb();
+    return fetch(url, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: body.toString() })
+      .then(function () {
+        S.fb.sending = false; S.fb.sent = true; S.fb.rating = 0; S.fb.highlight = ''; S.fb.comment = '';
+        refreshFb();
+      })
+      .catch(function () {
+        S.fb.sending = false; S.fb.err = t('fbError');
+        refreshFb();
+      });
+  }
+
   function viewFeedback() {
-    var h = vtHtml('feedback', esc(t('tFeedback'))) + '<p>' + t('feedbackIntro') + '</p>';
-    var f = safeUrl(C.FEEDBACK_FORM_URL);
-    if (f) {
-      var emb = f + (f.indexOf('?') >= 0 ? '&' : '?') + 'embedded=true';
-      h += '<a class="btn gold" href="' + esc(f) + '" target="_blank" rel="noopener">' + t('feedbackOpen') + '</a>' +
-        '<iframe class="form" src="' + esc(emb) + '" title="Feedback" loading="lazy"></iframe>';
-    } else h += '<div class="empty">' + t('feedbackSoon') + '</div>';
-    var soc = socialLinks(infoMap());
-    if (soc) h += '<div class="panel"><b>' + t('followUs') + '</b><div class="socials">' + soc + '</div></div>';
-    var m = infoMap(), contacts = ['contact_1', 'contact_2', 'contact_3'].map(function (k) { return m[k] && norm(m[k].status) === 'confirmed' ? (m[k].value_fr || m[k].value_ar) : ''; }).filter(Boolean);
+    var h = vtHtml('feedback', esc(t('tFeedback'))) + '<p>' + t('feedbackIntro') + '</p>' +
+      '<div id="fbWrap">' + fbBodyHtml() + '</div>';
+    var m = infoMap(), soc = socialLinks(m);
+    if (soc) h += '<div class="event info-card"><span class="info-ico" aria-hidden="true">' + SVG_ICON.share + '</span><div class="info-body"><b>' + t('followUs') + '</b><div class="socials">' + soc + '</div></div></div>';
+    var contacts = ['contact_1', 'contact_2', 'contact_3'].map(function (k) { return m[k] && norm(m[k].status) === 'confirmed' ? (m[k].value_fr || m[k].value_ar) : ''; }).filter(Boolean);
     if (!contacts.length) contacts = C.FALLBACK_CONTACTS;
-    return h + '<div class="panel"><b>' + t('iContacts') + '</b>' + contacts.map(phoneBtns).join('') + '</div>';
+    return h + '<div class="event info-card"><span class="info-ico" aria-hidden="true">' + SVG_ICON.phone + '</span><div class="info-body"><b>' + t('iContacts') + '</b>' + contacts.map(phoneBtns).join('') + '</div></div>';
   }
 
   /* ---------- fiche exposant ---------- */
   function openStand(id) {
-    var x = visibleExhibitors().filter(function (e) { return e.stand_id === id; })[0]; if (!x) return;
+    var x = visibleExhibitors().filter(function (e) { return exKey(e) === id; })[0]; if (!x) return;
     var ig = safeUrl(x.instagram_url), web = safeUrl(x.website_url), d = loc(x, 'description'), box = $('#modal');
+    var k = exKey(x), fav = isFav(k), name = loc(x, 'brand_name');
+    var locRow = x._park
+      ? '<div class="kv"><span>' + t('iVenue') + '</span><b>🎡 ' + esc(t('parkBadge')) + '</b></div>'
+      : '<div class="kv"><span>' + t('stand') + '</span><b>' + esc(x.stand_id) + '</b></div>';
+    var primaryCta = x._park
+      ? '<a class="btn gold" href="#/info" data-act="close">' + SVG_ICON.compass + ' ' + esc(t('tInfo')) + '</a>'
+      : '<a class="btn gold" href="#/map/' + esc(x.stand_id) + '" data-act="close">' + SVG_ICON.map + ' ' + t('seeOnMap') + '</a>';
+    var shareHash = x._park ? '#/park' : '#/map/' + x.stand_id;
     box.innerHTML = '<div class="sheet" role="document"><button class="x" data-act="close" aria-label="' + t('close') + '">×</button>' +
-      logoBox(x, true) + '<h3>' + esc(loc(x, 'brand_name')) + '</h3>' +
-      '<div class="kv"><span>' + t('stand') + '</span><b>' + esc(x.stand_id) + '</b></div>' +
+      logoBox(x, true) + '<h3>' + esc(name) + '</h3>' +
+      locRow +
       (x.category_fr ? '<div class="kv"><span>' + t('category') + '</span><b>' + esc(loc(x, 'category')) + '</b></div>' : '') +
       (d ? '<p>' + esc(d) + '</p>' : '') +
-      '<div class="actions">' + (ig ? '<a class="btn sm" href="' + esc(ig) + '" target="_blank" rel="noopener">' + t('instagram') + '</a>' : '') +
+      (x._park ? '<div class="photo-tip">🎡 ' + esc(t('parkLocationNote')) + '</div>' : '') +
+      '<div class="actions">' +
+      (ig ? '<a class="btn sm" href="' + esc(ig) + '" target="_blank" rel="noopener">' + t('instagram') + '</a>' : '') +
       (web ? '<a class="btn sm" href="' + esc(web) + '" target="_blank" rel="noopener">' + t('website') + '</a>' : '') +
-      '<a class="btn gold" href="#/map/' + esc(x.stand_id) + '" data-act="close">🗺️ ' + t('seeOnMap') + '</a></div></div>';
+      '<button class="btn sm" type="button" data-fav="' + esc(k) + '">' + (fav ? '♥ ' : '♡ ') + esc(t(fav ? 'favRemove' : 'favAdd')) + '</button>' +
+      '<button class="btn sm" type="button" data-share="' + esc(name) + '" data-sharehash="' + esc(shareHash) + '">' + SVG_ICON.share + ' ' + esc(t('shareBtn')) + '</button>' +
+      primaryCta + '</div></div>';
     box.classList.remove('hidden'); document.body.classList.add('noscroll'); wireImages(box);
     var c = $('.x', box); if (c) c.focus();
   }
-  function closeModal() { var b = $('#modal'); b.classList.add('hidden'); b.innerHTML = ''; document.body.classList.remove('noscroll'); }
+  function closeModal() {
+    var b = $('#modal'); b.classList.add('hidden'); b.innerHTML = '';
+    if (!S.mapFs) document.body.classList.remove('noscroll');
+  }
 
   /* ---------- rendu général ---------- */
   // mode : true = changement de page ; false = actualisation des données ; 'lang' = changement de langue
@@ -648,7 +910,7 @@
     wireImages(v);
     if (r === 'map') initMap();
     chrome();
-    if (mode === true) try { window.scrollTo({ top: 0, behavior: 'auto' }); } catch (e) { window.scrollTo(0, 0); }
+    if (mode === true) { document.documentElement.scrollTop = 0; document.body.scrollTop = 0; window.scrollTo(0, 0); }
   }
   function chrome() {
     document.documentElement.lang = S.lang; document.documentElement.dir = S.lang === 'ar' ? 'rtl' : 'ltr';
@@ -726,11 +988,14 @@
   }
 
   /* ---------- navigation ---------- */
-  var ROUTES = ['home', 'map', 'exhibitors', 'program', 'info', 'food', 'experiences', 'feedback'];
+  var ROUTES = ['home', 'map', 'exhibitors', 'park', 'program', 'info', 'food', 'experiences', 'feedback'];
   function route() {
     var parts = location.hash.replace(/^#\/?/, '').split('/');
     var r = ROUTES.indexOf(parts[0]) >= 0 ? parts[0] : 'home';
+    if (r === 'park') { r = 'exhibitors'; S.loc = 'park'; }
+    else if (r === 'exhibitors' && S.route !== 'exhibitors') S.loc = 'all';
     S.route = r; S.param = decodeURIComponent(parts[1] || '').replace(/[^\w-]/g, '').toUpperCase();
+    S.mapFs = false; document.body.classList.remove('noscroll');
     if (r === 'map') { S.sel = zoneById[S.param] ? S.param : null; S.focusPending = !!S.sel; S.view = { k: 1, x: 0, y: 0 }; S.mapCat = 'all'; S.mapQ = ''; }
     closeModal(); render(true);
   }
@@ -739,34 +1004,60 @@
   }
 
   document.addEventListener('click', function (e) {
-    var el = e.target.closest('[data-act],[data-stand],[data-day],[data-cat],[data-mapcat],[data-zone],[data-pick],#btnFr,#btnAr,#btnRefresh'); if (!el) return;
+    var el = e.target.closest('[data-act],[data-stand],[data-day],[data-cat],[data-loc],[data-fav],[data-share],[data-mapcat],[data-zone],[data-pick],[data-fbtab],[data-fbrate],[data-fbhl],#btnFr,#btnAr,#btnRefresh'); if (!el) return;
     if (el.id === 'btnFr') return setLang('fr');
     if (el.id === 'btnAr') return setLang('ar');
     if (el.id === 'btnRefresh') return void refresh(true);
+    if (el.dataset.fav) {
+      toggleFav(el.dataset.fav);
+      if (S.route === 'exhibitors' || S.route === 'food') {
+        var ch = $('#chips'), xl = $('#exList');
+        if (ch) ch.innerHTML = chipsHtml(visibleExhibitors());
+        if (xl) { xl.innerHTML = exListHtml(visibleExhibitors(), S.route === 'food'); wireImages(xl); }
+      }
+      if (S.route === 'map') refreshMap();
+      if (!$('#modal').classList.contains('hidden')) openStand(el.dataset.fav);
+      return;
+    }
+    if (el.dataset.share) return shareItem(el.dataset.share, el.dataset.sharehash);
     if (el.dataset.zone) { if (S.justPanned) return; return selectZone(el.dataset.zone, false); }
     if (el.dataset.pick) { S.mapQ = ''; var si = $('#mapSearch'); if (si) si.value = ''; return selectZone(el.dataset.pick, true); }
     if (el.dataset.mapcat) { S.mapCat = el.dataset.mapcat; return refreshMap(); }
     if (el.dataset.stand) return openStand(el.dataset.stand);
     if (el.dataset.day) { S.day = el.dataset.day; Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) { b.classList.toggle('on', b.dataset.day === S.day); }); $('#events').innerHTML = eventsHtml(); return wireImages($('#events')); }
+    if (el.dataset.loc) {
+      S.loc = el.dataset.loc;
+      Array.prototype.forEach.call(document.querySelectorAll('.loc-tab'), function (b) { b.classList.toggle('on', b.dataset.loc === S.loc); });
+      var xl2 = $('#exList'); if (xl2) { xl2.innerHTML = exListHtml(visibleExhibitors(), false); wireImages(xl2); }
+      return;
+    }
     if (el.dataset.cat) { S.cat = el.dataset.cat; $('#chips').innerHTML = chipsHtml(visibleExhibitors()); $('#exList').innerHTML = exListHtml(visibleExhibitors(), false); return wireImages($('#exList')); }
+    if (el.dataset.fbtab) { S.fb.tab = el.dataset.fbtab; return refreshFb(); }
+    if (el.dataset.fbrate) { S.fb.rating = +el.dataset.fbrate; S.fb.err = ''; return refreshFb(); }
+    if (el.dataset.fbhl) { S.fb.highlight = el.dataset.fbhl; S.fb.err = ''; return refreshFb(); }
     var a = el.dataset.act;
     if (a === 'retry') return void refresh(true);
     if (a === 'close') return closeModal();
     if (a === 'zin') return zoomBy(1.5);
     if (a === 'zout') return zoomBy(1 / 1.5);
     if (a === 'zreset') return resetView();
+    if (a === 'mapfs') return setMapFullscreen(!S.mapFs);
     if (a === 'photospot') return focusPhotoArea();
     if (a === 'mapback') { S.sel = null; resetView(); return refreshMap(); }
+    if (a === 'fbsubmit') return void submitFeedback();
+    if (a === 'fbreset') { S.fb.sent = false; S.fb.err = ''; return refreshFb(); }
   });
   document.addEventListener('input', function (e) {
     if (e.target.id === 'search') {
       S.q = e.target.value; var l = $('#exList'); if (l) { l.innerHTML = exListHtml(visibleExhibitors(), false); wireImages(l); }
     } else if (e.target.id === 'mapSearch') {
       S.mapQ = e.target.value; var r = $('#mapResults'); if (r) r.innerHTML = resultsHtml(S.mapQ);
+    } else if (e.target.id === 'fbComment') {
+      S.fb.comment = e.target.value;
     }
   });
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') closeModal();
+    if (e.key === 'Escape') { closeModal(); if (S.mapFs) setMapFullscreen(false); }
     if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset && e.target.dataset.zone) { e.preventDefault(); selectZone(e.target.dataset.zone, false); }
   });
   $('#modal').addEventListener('click', function (e) { if (e.target.id === 'modal') closeModal(); });
@@ -774,10 +1065,18 @@
   window.addEventListener('resize', function () { applyView(false); });
 
   /* ---------- démarrage ---------- */
-  window.__HCM__ = { S: S, parseCSV: parseCSV, refresh: refresh, render: render, zoneById: zoneById };   // utile pour les tests
+  window.__HCM__ = { S: S, parseCSV: parseCSV, refresh: refresh, render: render, zoneById: zoneById, submitFeedback: submitFeedback, toggleFav: toggleFav, isParkStore: isParkStore };
   initSnow();
   route();
   refresh();
+  setInterval(function () {
+    if (!document.hidden && S.route === 'home') {
+      var hc = $('#heroCountdown'); if (hc) hc.innerHTML = heroCountdownHtml();
+    }
+  }, 1000);
   setInterval(function () { if (!document.hidden) refresh(); }, Math.max(2, C.REFRESH_MINUTES) * 60000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh(); });
+  if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+    navigator.serviceWorker.register('./sw.js').catch(function () {});
+  }
 })();

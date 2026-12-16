@@ -17,8 +17,22 @@
       updates:     csv("1515699425")
     },
 
-    // Lien du Google Form d'avis (laisser vide tant qu'il n'est pas créé)
-    FEEDBACK_FORM_URL: "",
+    // Lien du Google Form d'avis (Option A : formulaire intégré + lien externe)
+    FEEDBACK_FORM_URL: "https://docs.google.com/forms/d/e/1FAIpQLSeW3cg6dJUXK24ZSt0IOHIFiUQTx4DwNUMiy5OE0NeBrA0fnQ/viewform",
+
+    // Correspondance des champs du Google Form (Option B : formulaire natif rapide)
+    FEEDBACK_FIELDS: {
+      rating: "entry.67404831",
+      highlight: "entry.2032190555",
+      comment: "entry.743668159",
+      highlights: [
+        "Stands & Artisans",
+        "Espace Photo Noël",
+        "Animations",
+        "Food & Drinks",
+        "Décoration & Ambiance"
+      ]
+    },
 
     // Fuseau horaire de l'événement (pour « What's happening now »)
     TIMEZONE: "Africa/Tunis",
@@ -30,7 +44,7 @@
     EVENT_DATES: ["2026-12-24", "2026-12-25", "2026-12-26", "2026-12-27"],
 
     // Catégories affichées dans la section Food & Drinks (noms exacts de category_fr)
-    FOOD_CATEGORIES: ["Food & Gourmandises", "Chocolat & Pâtisserie"],
+    FOOD_CATEGORIES: ["Food & Gourmandises", "Chocolat & Pâtisserie", "Food & Drinks", "Café & Restaurant", "Boissons"],
 
     // Durée supposée (minutes) d'une activité sans heure de fin, pour l'affichage « NOW »
     DEFAULT_DURATION_MIN: 60,
@@ -39,6 +53,9 @@
     FALLBACK_CONTACTS: ["+216 26 748 151", "+216 52 426 440", "+216 26 562 000"],
 
     // Emplacements dédiés à l'espace photo Noël / coin instagrammable
-    PHOTO_SPOTS: ["SL-05", "SL-06"]
+    PHOTO_SPOTS: ["SL-05", "SL-06"],
+
+    // Préfixes ou types indiquant un commerce permanent du parc (hors plan de la tente)
+    PARK_PREFIXES: ["PARK", "HP-", "PARC"]
   };
 })();
