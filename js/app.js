@@ -37,6 +37,9 @@
   var failed = function (k) { return !!S.err[k] && !S.data[k]; };   // échec sans aucune donnée valide
   var isPhotoSpot = function (id) { return (C.PHOTO_SPOTS || ['SL-05', 'SL-06']).indexOf(id) >= 0; };
   var isFav = function (id) { return S.favs.indexOf(String(id)) >= 0; };
+  function track(ev, params) {
+    try { if (typeof window.gtag === 'function') window.gtag('event', ev, params || {}); } catch (e) {}
+  }
   function toggleFav(id) {
     id = String(id || ''); if (!id) return;
     var i = S.favs.indexOf(id);
@@ -640,6 +643,7 @@
   function selectZone(id, auto) {
     if (!zoneById[id]) return;
     S.sel = id; refreshMap();
+    track('view_stand', { stand_id: id, source: 'map' });
     if (auto) focusZone(id, 3); else if (S.view.k < 1.5) focusZone(id, 2.5);
     var p = $('#standPanel'); if (p && p.scrollIntoView) p.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
@@ -928,7 +932,9 @@
     S.fb.sending = true; S.fb.err = ''; refreshFb();
     return fetch(url, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: body.toString() })
       .then(function () {
+        var sentRate = S.fb.rating;
         S.fb.sending = false; S.fb.sent = true; S.fb.rating = 0; S.fb.highlight = ''; S.fb.comment = '';
+        track('submit_feedback', { rating: sentRate });
         refreshFb();
       })
       .catch(function () {
@@ -972,6 +978,7 @@
       '<button class="btn sm" type="button" data-share="' + esc(name) + '" data-sharehash="' + esc(shareHash) + '">' + SVG_ICON.share + ' ' + esc(t('shareBtn')) + '</button>' +
       primaryCta + '</div></div>';
     box.classList.remove('hidden'); document.body.classList.add('noscroll'); wireImages(box);
+    track('view_stand', { stand_id: x.stand_id || k, source: x._park ? 'park' : 'directory' });
     var c = $('.x', box); if (c) c.focus();
   }
   function closeModal() {
@@ -1126,6 +1133,7 @@
 
   /* ---------- navigation ---------- */
   var ROUTES = ['home', 'map', 'exhibitors', 'park', 'program', 'info', 'food', 'experiences', 'feedback'];
+  var firstRoute = true;
   function route() {
     var parts = location.hash.replace(/^#\/?/, '').split('/');
     var r = ROUTES.indexOf(parts[0]) >= 0 ? parts[0] : 'home';
@@ -1139,6 +1147,10 @@
       S.view = { k: 1, x: 0, y: 0 }; S.mapQ = '';
     }
     closeModal(); render(true);
+    if (!firstRoute) {
+      track('page_view', { page_path: '/' + (r === 'home' ? '' : r) + (S.param ? '/' + S.param : ''), page_title: document.title });
+    }
+    firstRoute = false;
   }
   function setLang(l) {
     S.lang = l; try { localStorage.setItem('hcm_lang', l); } catch (e) {} render('lang');
@@ -1235,6 +1247,11 @@
 
   /* ---------- démarrage ---------- */
   window.__HCM__ = { S: S, parseCSV: parseCSV, refresh: refresh, render: render, zoneById: zoneById, submitFeedback: submitFeedback, toggleFav: toggleFav, isParkStore: isParkStore, homeResultsHtml: homeResultsHtml };
+  try {
+    var src = new URLSearchParams(location.search || '').get('src');
+    if (src) track('visit_source', { source_tag: src });
+    if (src === 'qr') track('qr_scan', { method: 'qr_code' });
+  } catch (e) {}
   initSnow();
   route();
   refresh();
