@@ -680,7 +680,7 @@
     var h = '<div class="panel standcard' + (ps && !e ? ' photo-spot' : '') + '">';
     if (e) {
       var ig = safeUrl(e.instagram_url), web = safeUrl(e.website_url), d = loc(e, 'description');
-      var k = exKey(e), fav = isFav(k), name = loc(e, 'brand_name');
+      var k = exKey(e), fav = isFav(k), vis = isVisited(k), name = loc(e, 'brand_name');
       h += '<div class="sc-head">' + logoBox(e, true) + '<div><h3>' + esc(name) + '</h3><span class="tag">' + esc(z.id) + '</span>' +
         (ps ? ' <span class="tag photo-tag">📸 ' + esc(t('photoSpotBadge')) + '</span>' : '') + '</div></div>' +
         (e.category_fr ? '<div class="kv"><span>' + t('category') + '</span><b>' + esc(loc(e, 'category')) + '</b></div>' : '') +
@@ -1608,6 +1608,8 @@
         if (fb0) fb0.outerHTML = favMapBarHtml();
       } else if (S.route === 'mood') {
         var mc = $('#moodCards'); if (mc) { mc.innerHTML = moodCardsHtml((S.param || 'family').toLowerCase()); wireImages(mc); }
+      } else if (S.route === 'map') {
+        refreshMap();
       }
       if (!$('#modal').classList.contains('hidden')) openStand(el.dataset.visit);
       return;
@@ -1716,7 +1718,7 @@
   });
 
   /* ---------- démarrage ---------- */
-  window.__HCM__ = { S: S, parseCSV: parseCSV, refresh: refresh, render: render, zoneById: zoneById, submitFeedback: submitFeedback, toggleFav: toggleFav, toggleVisited: toggleVisited, isGameRow: isGameRow, isParkStore: isParkStore, homeResultsHtml: homeResultsHtml, openSurprise: openSurprise, openPhotoFrame: openPhotoFrame, buildIcs: buildIcs, viewMood: viewMood, moodSectionHtml: moodSectionHtml, nextFeaturedHtml: nextFeaturedHtml, parkUniverseHtml: parkUniverseHtml };
+  window.__HCM__ = { S: S, parseCSV: parseCSV, refresh: refresh, render: render, zoneById: zoneById, selectZone: selectZone, submitFeedback: submitFeedback, toggleFav: toggleFav, toggleVisited: toggleVisited, isGameRow: isGameRow, isParkStore: isParkStore, homeResultsHtml: homeResultsHtml, openSurprise: openSurprise, openPhotoFrame: openPhotoFrame, buildIcs: buildIcs, viewMood: viewMood, moodSectionHtml: moodSectionHtml, nextFeaturedHtml: nextFeaturedHtml, parkUniverseHtml: parkUniverseHtml };
   try {
     var src = new URLSearchParams(location.search || '').get('src');
     if (src) track('visit_source', { source_tag: src });
