@@ -1224,6 +1224,96 @@ iframe.form{width:100%;height:760px;border:1px solid var(--line);border-radius:1
 }
 .frame-file{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 
+/* ---------- Parcours Mood, Temps Fort, Univers Park & Checklist ---------- */
+.b-game{background:#fff3d1;color:#8a5600;border:1px solid rgba(233,195,106,.75)}
+
+.next-feat{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  margin:12px 0;padding:12px 15px;border-radius:var(--r-md);
+  background:linear-gradient(125deg,#fff9ec 0%,#fff0eb 100%);
+  border:1.5px solid rgba(233,195,106,.8);
+  box-shadow:var(--shadow-sm);
+}
+.next-feat-main{display:flex;align-items:center;gap:11px;min-width:0;flex:1 1 200px}
+.next-feat-ico{
+  width:38px;height:38px;flex:0 0 38px;border-radius:12px;
+  background:linear-gradient(135deg,var(--red),var(--red-dark));color:var(--gold-bright);
+  display:grid;place-items:center;
+}
+.next-feat-ico svg{width:19px;height:19px;stroke:currentColor;fill:currentColor}
+.next-feat-k{font-size:11px;font-weight:800;color:var(--red);text-transform:uppercase;letter-spacing:.4px}
+.next-feat-v{font-size:14.5px;font-weight:800;color:var(--navy);line-height:1.25}
+.next-feat-acts{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+
+.mood-sec{margin:16px 0 8px}
+.sec-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0 0 10px}
+.sec-head h2{margin:0;font-size:17.5px;color:var(--navy)}
+.sec-head span{font-size:12.5px;color:var(--muted)}
+.mood-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.mood-card{
+  display:flex;align-items:center;gap:10px;text-decoration:none;
+  background:#fff;border:1.5px solid var(--line);border-radius:16px;
+  padding:12px;box-shadow:var(--shadow-sm);
+  transition:transform .18s,border-color .18s,box-shadow .18s;
+}
+.mood-card:active{transform:scale(.97)}
+@media(hover:hover){.mood-card:hover{transform:translateY(-2px);border-color:var(--red);box-shadow:var(--shadow-md)}}
+.mood-ico{
+  width:42px;height:42px;flex:0 0 42px;border-radius:13px;
+  display:grid;place-items:center;font-size:20px;
+  background:#fdf0f1;border:1px solid rgba(155,27,48,.16);
+}
+.mood-card.food .mood-ico{background:#eefaf3;border-color:rgba(22,101,70,.2)}
+.mood-card.shop .mood-ico{background:#fff8e4;border-color:rgba(233,195,106,.5)}
+.mood-card.photo .mood-ico{background:#eef3fa;border-color:rgba(16,37,68,.2)}
+.mood-card b{display:block;font-size:14px;color:var(--navy);line-height:1.2;margin-bottom:2px}
+.mood-card span{display:block;font-size:11.5px;color:var(--muted);line-height:1.25}
+.mood-subhead{margin:18px 0 10px;font-size:16px;color:var(--navy);display:flex;align-items:center;gap:7px}
+
+.park-universe{
+  position:relative;overflow:hidden;
+  margin:14px 0;padding:18px 16px;border-radius:var(--r-lg);
+  background:
+    radial-gradient(circle at 90% 15%, rgba(233,195,106,.24), transparent 44%),
+    linear-gradient(145deg,#0c1f3a 0%,#143159 58%,#4a0d1d 100%);
+  color:#fff;border:1.5px solid rgba(233,195,106,.62);
+  box-shadow:var(--shadow-md);
+}
+.pu-badge{
+  display:inline-block;font-size:11px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;
+  color:var(--gold-bright);background:rgba(255,255,255,.1);
+  border:1px solid rgba(233,195,106,.45);border-radius:999px;padding:3px 10px;margin-bottom:8px;
+}
+.park-universe h3{
+  margin:0 0 6px;font-family:"Playfair Display",Georgia,serif;font-size:21px;line-height:1.2;color:#fff;
+}
+[dir=rtl] .park-universe h3{font-family:"Cairo",Georgia,serif}
+.park-universe p{margin:0 0 12px;font-size:13.5px;color:rgba(255,250,240,.88)}
+.pu-pills{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+.pu-pill{
+  font-size:12px;font-weight:700;padding:5px 11px;border-radius:999px;
+  background:rgba(255,255,255,.11);border:1px solid rgba(255,255,255,.22);color:#fff7e0;
+}
+.pu-actions{display:flex;flex-wrap:wrap;gap:8px}
+.btn.glass-light{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.32);color:#fff}
+@media(hover:hover){.btn.glass-light:hover{background:rgba(255,255,255,.22)}}
+
+.card-wrap .card{padding-inline-end:52px}
+.card-wrap.has-visit .card{padding-inline-end:88px}
+.visit-btn{
+  position:absolute;top:50%;inset-inline-end:50px;transform:translateY(-50%);
+  width:32px;height:32px;border-radius:50%;
+  border:1px solid #d5e2d8;background:#f7fbf8;color:#7a9181;
+  display:grid;place-items:center;cursor:pointer;z-index:2;padding:0;font-weight:800;font-size:14px;
+  transition:all .16s;
+}
+.visit-btn.on{background:#1f9d57;border-color:#1f9d57;color:#fff;animation:starPop .28s ease}
+.card-wrap.visited .card{opacity:.76;background:#fbfaf7}
+.card-wrap.visited .cbody b{text-decoration:line-through;text-decoration-color:rgba(31,157,87,.55)}
+.fav-progress{flex:1 1 160px;min-width:140px}
+.fav-progress-bar{height:6px;border-radius:999px;background:#f0d8dd;overflow:hidden;margin-top:5px}
+.fav-progress-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,var(--red),#1f9d57);transition:width .3s ease}
+
 /* ---------- Responsive Desktop ---------- */
 @media(min-width:740px){
   body{padding-bottom:0}

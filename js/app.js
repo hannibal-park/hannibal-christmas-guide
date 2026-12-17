@@ -11,11 +11,12 @@
     data: {}, err: {}, loading: false, loaded: false, updatedAt: null,
     day: null, q: '', homeQ: '', cat: 'all', loc: 'all', sel: null, mapCat: 'all', mapQ: '', mapFs: false,
     view: { k: 1, x: 0, y: 0 }, focusPending: false, justPanned: false,
-    favs: [], instPrompt: null, instDismissed: false, instIosOpen: false,
+    favs: [], visited: [], instPrompt: null, instDismissed: false, instIosOpen: false,
     fb: { tab: 'quick', rating: 0, highlight: '', comment: '', sending: false, sent: false, err: '' }
   };
   try { var saved = localStorage.getItem('hcm_lang'); if (saved === 'fr' || saved === 'ar') S.lang = saved; } catch (e) {}
   try { var sf = JSON.parse(localStorage.getItem('hcm_favs') || '[]'); if (Array.isArray(sf)) S.favs = sf.map(String); } catch (e) {}
+  try { var sv = JSON.parse(localStorage.getItem('hcm_visited') || '[]'); if (Array.isArray(sv)) S.visited = sv.map(String); } catch (e) {}
   try { S.instDismissed = localStorage.getItem('hcm_inst_off') === '1'; } catch (e) {}
 
   /* ---------- utilitaires ---------- */
@@ -37,8 +38,14 @@
   var failed = function (k) { return !!S.err[k] && !S.data[k]; };   // échec sans aucune donnée valide
   var isPhotoSpot = function (id) { return (C.PHOTO_SPOTS || ['SL-05', 'SL-06']).indexOf(id) >= 0; };
   var isFav = function (id) { return S.favs.indexOf(String(id)) >= 0; };
+  var isVisited = function (id) { return S.visited.indexOf(String(id)) >= 0; };
   function track(ev, params) {
     try { if (typeof window.gtag === 'function') window.gtag('event', ev, params || {}); } catch (e) {}
+  }
+  function isGameRow(a) {
+    if (!a) return false;
+    var s = norm([a.activity_fr, a.activity_ar, a.description_fr, a.description_ar].join(' '));
+    return /(jeu|quiz|roue|tirage|cadeau|gagn|مسابقة|عجلة|السحب|جوائز)/.test(s);
   }
   function toggleFav(id) {
     id = String(id || ''); if (!id) return;
@@ -46,6 +53,26 @@
     if (i >= 0) { S.favs.splice(i, 1); showToast(t('favRemovedToast')); }
     else { S.favs.push(id); showToast(t('favAddedToast')); }
     try { localStorage.setItem('hcm_favs', JSON.stringify(S.favs)); } catch (e) {}
+  }
+  function toggleVisited(id) {
+    id = String(id || ''); if (!id) return;
+    var i = S.visited.indexOf(id);
+    if (i >= 0) S.visited.splice(i, 1);
+    else { S.visited.push(id); track('mark_visited', { stand_id: id }); }
+    try { localStorage.setItem('hcm_visited', JSON.stringify(S.visited)); } catch (e) {}
+  }
+  function shareGuide() {
+    var url = location.href.split('#')[0];
+    var text = t('inviteText');
+    track('share_guide');
+    if (navigator.share) {
+      navigator.share({ title: t('brand'), text: text, url: url }).catch(function () {});
+      return;
+    }
+    var full = text + ' ' + url;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(full).then(function () { showToast(t('shareCopied')); }).catch(function () { showToast(t('shareCopied')); });
+    } else showToast(t('shareCopied'));
   }
   function shareItem(name, hashPath) {
     var base = location.href.split('#')[0];
@@ -271,17 +298,22 @@
     return '<div class="logo' + (big ? ' big' : '') + '">' +
       (u ? '<img src="' + esc(u) + '" alt="' + esc(name) + '" loading="lazy" data-fb="1">' : '<span class="ph">' + ini + '</span>') + '</div>';
   }
-  function exCard(x) {
-    var k = exKey(x), fav = isFav(k);
+  function exCard(x, showVisit) {
+    var k = exKey(x), fav = isFav(k), vis = isVisited(k);
+    var hasVisit = !!(showVisit || fav || vis || S.cat === 'fav');
     var tagHtml = x._park
       ? '<span class="tag park-tag">🎡 ' + esc(t('parkBadge')) + '</span>'
       : (x._outside
         ? '<span class="tag out-tag">🏕️ ' + esc(t('outsideBadge')) + '</span>'
         : '<span class="tag">' + esc(x.stand_id) + '</span>');
-    return '<div class="card-wrap"><button class="card" data-stand="' + esc(k) + '">' + logoBox(x) +
+    var visitBtn = hasVisit
+      ? '<button class="visit-btn' + (vis ? ' on' : '') + '" type="button" data-visit="' + esc(k) + '" aria-pressed="' + vis + '" aria-label="' + esc(t('visitMark')) + '" title="' + esc(t('visitMark')) + '">✓</button>'
+      : '';
+    return '<div class="card-wrap' + (hasVisit ? ' has-visit' : '') + (vis ? ' visited' : '') + '"><button class="card" data-stand="' + esc(k) + '">' + logoBox(x) +
       '<div class="cbody"><b>' + esc(loc(x, 'brand_name')) + '</b>' +
       '<div class="small">' + esc(loc(x, 'category')) + '</div>' +
       tagHtml + '</div></button>' +
+      visitBtn +
       '<button class="fav-btn' + (fav ? ' on' : '') + '" type="button" data-fav="' + esc(k) + '" aria-pressed="' + fav + '" aria-label="' + esc(t(fav ? 'favRemove' : 'favAdd')) + '">' + SVG_ICON.heart + '</button></div>';
   }
   function wireImages(root) {
@@ -332,19 +364,76 @@
       '</section>';
   }
 
-  function parkSpotlightHtml() {
-    var n = visibleExhibitors().filter(function (x) { return x._park; }).length;
-    if (!n) return '';
-    return '<section class="park-spotlight">' +
-      '<div class="park-spotlight-info">' +
-      '<div class="park-ico" aria-hidden="true">' + SVG_ICON.park + '</div>' +
-      '<div>' +
-      '<span class="photo-spotlight-badge">' + esc(t('parkSpotBadge')) + ' · ' + n + '</span>' +
-      '<h3>' + esc(t('parkSpotTitle')) + '</h3>' +
-      '<p>' + esc(t('parkSpotSub')) + '</p>' +
-      '</div></div>' +
-      '<a class="btn sm gold" href="#/park">' + esc(t('parkSpotCta')) + '</a>' +
-      '</section>';
+  function parkUniverseHtml() {
+    var parkN = visibleExhibitors().filter(function (x) { return x._park; }).length;
+    var m = infoMap();
+    var mapsUrl = m.google_maps_url && norm(m.google_maps_url.status) === 'confirmed'
+      ? safeUrl(m.google_maps_url.value_fr || m.google_maps_url.value_ar) : '';
+    var pills = [];
+    if (m.market_entry && norm(m.market_entry.status) === 'confirmed') pills.push('🎟️ ' + esc(t('statFree')));
+    if (m.parking && norm(m.parking.status) === 'confirmed') pills.push('🅿️ ' + esc(loc(m.parking, 'value')));
+    if (parkN) pills.push('🍽️ ' + parkN + ' ' + esc(t('parkSpotBadge')));
+    return '<section class="park-universe">' +
+      '<span class="pu-badge">🎡 ' + esc(t('puBadge')) + '</span>' +
+      '<h3>' + esc(t('puTitle')) + '</h3>' +
+      '<p>' + esc(t('puSub')) + '</p>' +
+      (pills.length ? '<div class="pu-pills">' + pills.map(function (p) { return '<span class="pu-pill">' + p + '</span>'; }).join('') + '</div>' : '') +
+      '<div class="pu-actions">' +
+      (parkN ? '<a class="btn sm gold" href="#/park">' + SVG_ICON.park + ' ' + esc(t('puCtaStores')) + ' (' + parkN + ')</a>' : '') +
+      '<a class="btn sm glass-light" href="#/experiences">' + SVG_ICON.sparkles + ' ' + esc(t('puCtaExp')) + '</a>' +
+      (mapsUrl ? '<a class="btn sm glass-light" href="' + esc(mapsUrl) + '" target="_blank" rel="noopener">' + SVG_ICON.compass + ' ' + esc(t('puCtaRoute')) + '</a>' : '') +
+      '<button class="btn sm glass-light" type="button" data-act="shareguide">' + SVG_ICON.share + ' ' + esc(t('inviteBtn')) + '</button>' +
+      '</div></section>';
+  }
+
+  function nextFeaturedHtml() {
+    var allFeat = visiblePlanning().filter(function (a) { return a._feat && a._st !== 'cancelled'; });
+    if (!allFeat.length) return '';
+    var tn = tunisNow(), onEvent = C.EVENT_DATES.indexOf(tn.date) >= 0;
+    var targetDate = onEvent ? tn.date : C.EVENT_DATES[0];
+    var sortTm = function (a, b) { return (toMin(a.start_time) == null ? 9999 : toMin(a.start_time)) - (toMin(b.start_time) == null ? 9999 : toMin(b.start_time)); };
+    var dayList = allFeat.filter(function (a) { return a.date === targetDate; }).sort(sortTm);
+    var pick = null;
+    if (dayList.length && onEvent) {
+      pick = dayList.filter(function (a) {
+        var s = toMin(a.start_time), e = toMin(a.end_time), end = (e != null && e > s) ? e : (s != null ? s + C.DEFAULT_DURATION_MIN : null);
+        return end == null || end > tn.min;
+      })[0] || dayList[0];
+    } else {
+      pick = dayList[0] || allFeat.slice().sort(function (a, b) {
+        return String(a.date).localeCompare(String(b.date)) || sortTm(a, b);
+      })[0];
+    }
+    if (!pick) return '';
+    var daySorted = visiblePlanning().filter(function (a) { return a.date === pick.date; }).sort(sortTm);
+    var calIdx = daySorted.indexOf(pick);
+    var whenLbl = pick.date === tn.date ? t('nextFeatToday') : (tn.date < C.EVENT_DATES[0] && pick.date === C.EVENT_DATES[0] ? t('nextFeatOpen') : dayLabel(pick.date));
+    var tm = hhmm(pick.start_time);
+    return '<section class="next-feat">' +
+      '<div class="next-feat-main">' +
+      '<div class="next-feat-ico" aria-hidden="true">' + SVG_ICON.star + '</div>' +
+      '<div><div class="next-feat-k">' + esc(t('nextFeatLabel')) + ' · ' + esc(whenLbl) + (tm ? ' · ' + esc(tm) : '') + '</div>' +
+      '<div class="next-feat-v">' + esc(loc(pick, 'activity')) + (isGameRow(pick) ? ' <span class="badge b-game">' + esc(t('gameBadge')) + '</span>' : '') + '</div></div></div>' +
+      '<div class="next-feat-acts">' +
+      (calIdx >= 0 && tm ? '<button class="cal-btn" type="button" data-cal="' + esc(pick.date) + '|' + calIdx + '">' + SVG_ICON.calPlus + ' <span>' + esc(t('addCal')) + '</span></button>' : '') +
+      '<button class="btn sm gold" type="button" data-goday="' + esc(pick.date) + '">' + esc(t('tProgram')) + '</button>' +
+      '</div></section>';
+  }
+
+  function moodSectionHtml() {
+    var moods = [
+      { id: 'family', cls: '', ico: '🎪', tk: 'moodFamily', dk: 'moodFamilyD' },
+      { id: 'food', cls: 'food', ico: '☕', tk: 'moodFood', dk: 'moodFoodD' },
+      { id: 'shop', cls: 'shop', ico: '🛍️', tk: 'moodShop', dk: 'moodShopD' },
+      { id: 'photo', cls: 'photo', ico: '📸', tk: 'moodPhoto', dk: 'moodPhotoD' }
+    ];
+    return '<section class="mood-sec">' +
+      '<div class="sec-head"><h2>' + esc(t('moodTitle')) + '</h2><span>' + esc(t('moodSub')) + '</span></div>' +
+      '<div class="mood-grid">' + moods.map(function (m) {
+        return '<a class="mood-card ' + m.cls + '" href="#/mood/' + m.id + '">' +
+          '<span class="mood-ico" aria-hidden="true">' + m.ico + '</span>' +
+          '<div><b>' + esc(t(m.tk)) + '</b><span>' + esc(t(m.dk)) + '</span></div></a>';
+      }).join('') + '</div></section>';
   }
 
   function skelHtml(n) {
@@ -468,7 +557,7 @@
       '<div id="homeResults" class="home-results">' + homeResultsHtml(S.homeQ) + '</div></div>';
 
     h += '<div id="installWrap">' + installBarHtml() + '</div>';
-    h += newsBox() + nowBox() + photoSpotlightHtml() + parkSpotlightHtml();
+    h += newsBox() + nextFeaturedHtml() + nowBox() + moodSectionHtml() + photoSpotlightHtml() + parkUniverseHtml();
 
     h += '<div class="grid">' + ['map', 'exhibitors', 'program', 'info', 'food', 'experiences', 'feedback'].map(function (k, idx) {
       var cls = 'tile' + (k === 'map' ? ' featured' : '');
@@ -511,13 +600,13 @@
         var s = toMin(a.start_time), e = toMin(a.end_time), end = (e != null && e > s) ? e : s + C.DEFAULT_DURATION_MIN;
         var pct = Math.max(4, Math.min(100, Math.round((tn.min - s) / Math.max(1, end - s) * 100)));
         var rem = Math.max(1, end - tn.min);
-        h += '<div class="event live"><div class="etop"><span class="pill">' + t('now') + '</span><span class="small">' + esc(t('nowRemaining').replace('{n}', rem)) + '</span></div><b>' + esc(loc(a, 'activity')) + '</b><div class="small meta-row">' + SVG_ICON.pin + ' ' + esc(loc(a, 'location')) + '</div><div class="now-bar"><div class="now-bar-fill" style="width:' + pct + '%"></div></div></div>';
+        h += '<div class="event live"><div class="etop"><span class="pill">' + t('now') + '</span><span class="small">' + esc(t('nowRemaining').replace('{n}', rem)) + (isGameRow(a) ? ' <span class="badge b-game">' + esc(t('gameBadge')) + '</span>' : '') + '</span></div><b>' + esc(loc(a, 'activity')) + '</b><div class="small meta-row">' + SVG_ICON.pin + ' ' + esc(loc(a, 'location')) + '</div><div class="now-bar"><div class="now-bar-fill" style="width:' + pct + '%"></div></div></div>';
       });
       if (!nowL.length) h += '<p class="msg">' + t('nowNone') + '</p>';
       if (nxt) {
         var diffM = toMin(nxt.start_time) - tn.min;
         var inStr = diffM > 0 && diffM <= 180 ? ' · ' + esc(t('nowInMin').replace('{n}', diffM)) : '';
-        h += '<div class="event"><span class="pill alt">' + t('next') + '</span> <b>' + esc(loc(nxt, 'activity')) + '</b> · ' + t('at') + ' ' + hhmm(nxt.start_time) + inStr + '<div class="small meta-row">' + SVG_ICON.pin + ' ' + esc(loc(nxt, 'location')) + '</div></div>';
+        h += '<div class="event"><span class="pill alt">' + t('next') + '</span> ' + (isGameRow(nxt) ? '<span class="badge b-game">' + esc(t('gameBadge')) + '</span> ' : '') + '<b>' + esc(loc(nxt, 'activity')) + '</b> · ' + t('at') + ' ' + hhmm(nxt.start_time) + inStr + '<div class="small meta-row">' + SVG_ICON.pin + ' ' + esc(loc(nxt, 'location')) + '</div></div>';
       }
     }
     return h + foot;
@@ -600,6 +689,7 @@
         (ig ? '<a class="soc-btn ig" href="' + esc(ig) + '" target="_blank" rel="noopener">' + SVG_ICON.instagram + ' ' + t('instagram') + '</a>' : '') +
         (web ? '<a class="soc-btn web" href="' + esc(web) + '" target="_blank" rel="noopener">' + SVG_ICON.globe + ' ' + t('website') + '</a>' : '') +
         '<button class="btn sm" type="button" data-fav="' + esc(k) + '">' + (fav ? '♥ ' : '♡ ') + esc(t(fav ? 'favRemove' : 'favAdd')) + '</button>' +
+      '<button class="btn sm' + (vis ? ' gold' : '') + '" type="button" data-visit="' + esc(k) + '">✓ ' + esc(t('visitMark')) + '</button>' +
         '<button class="btn sm" type="button" data-share="' + esc(name) + '" data-sharehash="#/map/' + esc(z.id) + '">' + SVG_ICON.share + ' ' + esc(t('shareBtn')) + '</button>' +
         '</div>';
     } else if (ps) {
@@ -770,9 +860,17 @@
     return h + '<div class="cards" id="exList" data-food="' + (foodOnly ? 1 : 0) + '">' + exListHtml(base, foodOnly) + '</div>';
   }
   function favMapBarHtml() {
-    var tentFavs = visibleExhibitors().filter(function (x) { return !x._offMap && isFav(exKey(x)); }).length;
-    if (!tentFavs) return '';
-    return '<div id="favMapBar" class="fav-map-bar"><span>♥ <b>' + tentFavs + '</b> ' + esc(t('favFilter')) + '</span><a class="btn sm gold" href="#/map/FAVS">' + SVG_ICON.map + ' ' + esc(t('favOnMap')) + '</a></div>';
+    var favList = visibleExhibitors().filter(function (x) { return isFav(exKey(x)); });
+    if (!favList.length) return '';
+    var tentFavs = favList.filter(function (x) { return !x._offMap; }).length;
+    var done = favList.filter(function (x) { return isVisited(exKey(x)); }).length;
+    var pct = Math.round((done / favList.length) * 100);
+    var progTxt = t('visitProgress').replace('{done}', done).replace('{total}', favList.length);
+    return '<div id="favMapBar" class="fav-map-bar">' +
+      '<div class="fav-progress"><span>♥ <b>' + favList.length + '</b> ' + esc(t('favFilter')) + ' · <b>✓ ' + esc(progTxt) + '</b></span>' +
+      '<div class="fav-progress-bar"><div class="fav-progress-fill" style="width:' + pct + '%"></div></div></div>' +
+      (tentFavs ? '<a class="btn sm gold" href="#/map/FAVS">' + SVG_ICON.map + ' ' + esc(t('favOnMap')) + '</a>' : '') +
+      '</div>';
   }
   function chipsHtml(base, cur, attr) {
     cur = cur || S.cat; attr = attr || 'data-cat';
@@ -837,7 +935,8 @@
     var headliners = [];
     var cards = items.map(function (a, idx) {
       var tm = hhmm(a.start_time) + (hhmm(a.end_time) ? ' – ' + hhmm(a.end_time) : ''), img = safeUrl(a.image_url);
-      var b = (a._feat ? '<span class="badge b-feat">' + esc(t('headlinerBadge')) + '</span>' : '') + badge(a._st);
+      var b = (a._feat ? '<span class="badge b-feat">' + esc(t('headlinerBadge')) + '</span>' : '') +
+        (isGameRow(a) ? '<span class="badge b-game">' + esc(t('gameBadge')) + '</span>' : '') + badge(a._st);
       var top = (tm || b) ? '<div class="etop">' + (tm ? '<time>' + SVG_ICON.clock + ' ' + esc(tm) + '</time>' : '<span></span>') + '<div style="display:flex;gap:5px;flex-wrap:wrap">' + b + '</div></div>' : '';
       var calBtn = (a._st !== 'cancelled' && hhmm(a.start_time))
         ? '<div class="ev-foot"><span></span><button class="cal-btn" type="button" data-cal="' + esc(a.date) + '|' + esc(idx) + '">' + SVG_ICON.calPlus + ' <span>' + esc(t('addCal')) + '</span></button></div>'
@@ -854,6 +953,93 @@
       ? '<section class="headliner-box"><div class="headliner-title">' + SVG_ICON.star + '<span>' + esc(t('headlinerSection')) + '</span></div>' + headliners.join('') + '</section>'
       : '';
     return topBox + cards;
+  }
+
+  function moodCardsHtml(mode) {
+    var ex = visibleExhibitors(), stands = [];
+    if (mode === 'family') {
+      stands = ex.filter(function (x) { return /(enfant|jouet|peluche|jeux|parc|park|أطفال|ألعاب)/.test(norm([x.category_fr, x.category_ar, x.description_fr].join(' '))) || x._park; });
+    } else if (mode === 'food') {
+      stands = ex.filter(function (x) { return isFoodEx(x) || /(food|gourmand|cafe|coffee|chocolat|crepe|glace|burger|pizza|sucr|snack|مأكولات|قهوة|حلويات)/.test(norm([x.category_fr, x.category_ar, x.description_fr].join(' '))); });
+    } else if (mode === 'shop') {
+      stands = ex.filter(function (x) { return !isFoodEx(x) && !x._park; });
+    }
+    return sortByName(stands).map(function (x) { return exCard(x, true); }).join('');
+  }
+
+  function viewMood() {
+    var m = (S.param || 'FAMILY').toLowerCase();
+    var meta = {
+      family: { tk: 'moodFamily', dk: 'moodFamilyD', ico: '🎪' },
+      food: { tk: 'moodFood', dk: 'moodFoodD', ico: '☕' },
+      shop: { tk: 'moodShop', dk: 'moodShopD', ico: '🛍️' },
+      photo: { tk: 'moodPhoto', dk: 'moodPhotoD', ico: '📸' }
+    };
+    if (!meta[m]) m = 'family';
+    var cur = meta[m];
+    var h = vtHtml('experiences', esc(cur.ico + ' ' + t(cur.tk))) + '<p>' + esc(t(cur.dk)) + '</p>';
+    h += '<div class="chips">' + Object.keys(meta).map(function (k) {
+      return '<a class="chip' + (k === m ? ' on' : '') + '" href="#/mood/' + k + '">' + meta[k].ico + ' ' + esc(t(meta[k].tk)) + '</a>';
+    }).join('') + '</div>';
+
+    var bodyCount = 0;
+    if (m === 'photo') {
+      bodyCount++;
+      h += '<div class="event photo-exp">' +
+        '<div class="etop"><time>' + SVG_ICON.camera + ' SL-05 &amp; SL-06</time><span class="badge b-photo">🎄 ' + esc(t('photoSpotBadge')) + '</span></div>' +
+        '<b>' + esc(t('photoSpotTitle')) + '</b><div class="small meta-row">' + SVG_ICON.pin + ' ' + esc(t('photoSpotSub')) + '</div>' +
+        '<div>' + esc(t('photoSpotDesc')) + '</div>' +
+        '<div class="photo-acts"><a class="btn sm gold" href="#/map/SL-05">' + SVG_ICON.map + ' ' + esc(t('seeOnMap')) + '</a>' +
+        '<button class="btn sm" type="button" data-act="photoframe">' + SVG_ICON.sparkles + ' ' + esc(t('frameOpenBtn')) + '</button></div></div>';
+    }
+
+    var cardsH = moodCardsHtml(m);
+    if (cardsH) {
+      bodyCount++;
+      h += '<h3 class="mood-subhead">🛍️ ' + esc(t('moodStandsTitle')) + '</h3><div class="cards" id="moodCards">' + cardsH + '</div>';
+    }
+
+    var prog = visiblePlanning().filter(function (a) {
+      if (a._st === 'cancelled') return false;
+      var txt = norm([a.activity_fr, a.activity_ar, a.description_fr, a.location_fr].join(' '));
+      if (m === 'family') return isGameRow(a) || /(mascot|atelier|enfant|famille|magie|conte|noel|noël|clown|ماسكوت|ورش|أطفال)/.test(txt);
+      if (m === 'food') return /(gourmand|chocolat|degust|dégust|cafe|café|gaufre|crepe|crêpe)/.test(txt);
+      if (m === 'photo') return a._feat || /(photo|show|parade|concert|dj|fanfare|chorale|spectacle|شخصيات|باراد|حفل|استعراض)/.test(txt);
+      return false;
+    }).sort(function (a, b) {
+      return String(a.date).localeCompare(String(b.date)) || ((toMin(a.start_time) == null ? 9999 : toMin(a.start_time)) - (toMin(b.start_time) == null ? 9999 : toMin(b.start_time)));
+    });
+    if (prog.length) {
+      bodyCount++;
+      h += '<h3 class="mood-subhead">🎭 ' + esc(t('moodProgTitle')) + '</h3>' + prog.map(function (a) {
+        var tm = hhmm(a.start_time) + (hhmm(a.end_time) ? ' – ' + hhmm(a.end_time) : '');
+        return '<div class="event' + (a._feat ? ' featured' : '') + '">' +
+          '<div class="etop"><time>' + esc(dayLabel(a.date)) + (tm ? ' · ' + esc(tm) : '') + '</time>' +
+          '<div style="display:flex;gap:5px;flex-wrap:wrap">' + (a._feat ? '<span class="badge b-feat">' + esc(t('headlinerBadge')) + '</span>' : '') + (isGameRow(a) ? '<span class="badge b-game">' + esc(t('gameBadge')) + '</span>' : '') + '</div></div>' +
+          '<b>' + esc(loc(a, 'activity')) + '</b>' +
+          (loc(a, 'location') ? '<div class="small meta-row">' + SVG_ICON.pin + ' ' + esc(loc(a, 'location')) + '</div>' : '') +
+          '</div>';
+      }).join('');
+    }
+
+    if (m === 'family' || m === 'photo') {
+      var exps = visibleExperiences().filter(function (a) {
+        if (a._st === 'cancelled') return false;
+        if (m === 'family') return true;
+        return /(photo|decore|décor|noel|noël|show|تصوير|ديكور)/.test(norm([a.title_fr, a.description_fr, a.location].join(' ')));
+      });
+      if (exps.length) {
+        bodyCount++;
+        h += '<h3 class="mood-subhead">🎄 ' + esc(t('moodExpTitle')) + '</h3>' + exps.map(function (a) {
+          return '<div class="event"><b>' + esc(loc(a, 'title')) + '</b>' +
+            (a.location ? '<div class="small meta-row">' + SVG_ICON.pin + ' ' + esc(a.location) + '</div>' : '') +
+            (loc(a, 'description') ? '<div>' + esc(loc(a, 'description')) + '</div>' : '') + '</div>';
+        }).join('');
+      }
+    }
+
+    if (!bodyCount) h += '<div class="empty">' + esc(t('moodEmpty')) + '</div>';
+    return h;
   }
 
   function viewExperiences() {
@@ -1029,7 +1215,7 @@
   function openStand(id, isSurprise) {
     var x = visibleExhibitors().filter(function (e) { return exKey(e) === id; })[0]; if (!x) return;
     var ig = safeUrl(x.instagram_url), web = safeUrl(x.website_url), d = loc(x, 'description'), box = $('#modal');
-    var k = exKey(x), fav = isFav(k), name = loc(x, 'brand_name');
+    var k = exKey(x), fav = isFav(k), vis = isVisited(k), name = loc(x, 'brand_name');
     var locRow = x._park
       ? '<div class="kv"><span>' + t('iVenue') + '</span><b>🎡 ' + esc(t('parkBadge')) + '</b></div>'
       : (x._outside
@@ -1051,6 +1237,7 @@
       (ig ? '<a class="soc-btn ig" href="' + esc(ig) + '" target="_blank" rel="noopener">' + SVG_ICON.instagram + ' ' + t('instagram') + '</a>' : '') +
       (web ? '<a class="soc-btn web" href="' + esc(web) + '" target="_blank" rel="noopener">' + SVG_ICON.globe + ' ' + t('website') + '</a>' : '') +
       '<button class="btn sm" type="button" data-fav="' + esc(k) + '">' + (fav ? '♥ ' : '♡ ') + esc(t(fav ? 'favRemove' : 'favAdd')) + '</button>' +
+      '<button class="btn sm' + (vis ? ' gold' : '') + '" type="button" data-visit="' + esc(k) + '">✓ ' + esc(t('visitMark')) + '</button>' +
       '<button class="btn sm" type="button" data-share="' + esc(name) + '" data-sharehash="' + esc(shareHash) + '">' + SVG_ICON.share + ' ' + esc(t('shareBtn')) + '</button>' +
       (isSurprise ? '<button class="btn sm crimson" type="button" data-act="surprise" data-prev="' + esc(k) + '">' + SVG_ICON.dice + ' ' + esc(t('surpriseAgain')) + '</button>' : '') +
       primaryCta + '</div></div>';
@@ -1256,6 +1443,7 @@
     else if (r === 'program') html = viewProgram();
     else if (r === 'info') html = viewInfo();
     else if (r === 'experiences') html = viewExperiences();
+    else if (r === 'mood') html = viewMood();
     else if (r === 'feedback') html = viewFeedback();
     else html = viewHome();
     v.innerHTML = '<div id="banner">' + banner + '</div>' + html;
@@ -1383,7 +1571,7 @@
   }
 
   /* ---------- navigation ---------- */
-  var ROUTES = ['home', 'map', 'exhibitors', 'park', 'program', 'info', 'food', 'experiences', 'feedback'];
+  var ROUTES = ['home', 'map', 'exhibitors', 'park', 'mood', 'program', 'info', 'food', 'experiences', 'feedback'];
   var firstRoute = true;
   function route() {
     var parts = location.hash.replace(/^#\/?/, '').split('/');
@@ -1408,10 +1596,22 @@
   }
 
   document.addEventListener('click', function (e) {
-    var el = e.target.closest('[data-act],[data-stand],[data-day],[data-goday],[data-cat],[data-loc],[data-fav],[data-share],[data-copy],[data-cal],[data-fmt],[data-mapcat],[data-zone],[data-pick],[data-fbtab],[data-fbrate],[data-fbhl],#btnFr,#btnAr,#btnRefresh'); if (!el) return;
+    var el = e.target.closest('[data-act],[data-stand],[data-day],[data-goday],[data-cat],[data-loc],[data-fav],[data-visit],[data-share],[data-copy],[data-cal],[data-fmt],[data-mapcat],[data-zone],[data-pick],[data-fbtab],[data-fbrate],[data-fbhl],#btnFr,#btnAr,#btnRefresh'); if (!el) return;
     if (el.id === 'btnFr') return setLang('fr');
     if (el.id === 'btnAr') return setLang('ar');
     if (el.id === 'btnRefresh') return void refresh(true);
+    if (el.dataset.visit) {
+      toggleVisited(el.dataset.visit);
+      if (S.route === 'exhibitors' || S.route === 'food') {
+        var xl0 = $('#exList'), fb0 = $('#favMapBar');
+        if (xl0) { xl0.innerHTML = exListHtml(visibleExhibitors(), S.route === 'food'); wireImages(xl0); }
+        if (fb0) fb0.outerHTML = favMapBarHtml();
+      } else if (S.route === 'mood') {
+        var mc = $('#moodCards'); if (mc) { mc.innerHTML = moodCardsHtml((S.param || 'family').toLowerCase()); wireImages(mc); }
+      }
+      if (!$('#modal').classList.contains('hidden')) openStand(el.dataset.visit);
+      return;
+    }
     if (el.dataset.fav) {
       toggleFav(el.dataset.fav);
       if (S.route === 'exhibitors' || S.route === 'food') {
@@ -1459,6 +1659,7 @@
     if (a === 'photospot') return focusPhotoArea();
     if (a === 'mapback') { S.sel = null; resetView(); return refreshMap(); }
     if (a === 'magic') return triggerSparkle(36);
+    if (a === 'shareguide') return shareGuide();
     if (a === 'surprise') return openSurprise(el.dataset.prev);
     if (a === 'photoframe') return openPhotoFrame();
     if (a === 'framepick') { var ff = $('#frameFile'); if (ff) ff.click(); return; }
@@ -1515,7 +1716,7 @@
   });
 
   /* ---------- démarrage ---------- */
-  window.__HCM__ = { S: S, parseCSV: parseCSV, refresh: refresh, render: render, zoneById: zoneById, submitFeedback: submitFeedback, toggleFav: toggleFav, isParkStore: isParkStore, homeResultsHtml: homeResultsHtml, openSurprise: openSurprise, openPhotoFrame: openPhotoFrame, buildIcs: buildIcs };
+  window.__HCM__ = { S: S, parseCSV: parseCSV, refresh: refresh, render: render, zoneById: zoneById, submitFeedback: submitFeedback, toggleFav: toggleFav, toggleVisited: toggleVisited, isGameRow: isGameRow, isParkStore: isParkStore, homeResultsHtml: homeResultsHtml, openSurprise: openSurprise, openPhotoFrame: openPhotoFrame, buildIcs: buildIcs, viewMood: viewMood, moodSectionHtml: moodSectionHtml, nextFeaturedHtml: nextFeaturedHtml, parkUniverseHtml: parkUniverseHtml };
   try {
     var src = new URLSearchParams(location.search || '').get('src');
     if (src) track('visit_source', { source_tag: src });
