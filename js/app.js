@@ -121,6 +121,14 @@
   function busy(b) { var r = $('#btnRefresh'); if (r) r.classList.toggle('spin', !!b); }
 
   /* ---------- données visibles (seul le contenu validé est affiché) ---------- */
+  function isOutsideType(st) {
+    var s = norm(st);
+    return s.indexOf('hors tente') >= 0 || s.indexOf('exterieur') >= 0 || s.indexOf('chalet') >= 0 || s.indexOf('exposant') >= 0 || s.indexOf('outdoor') >= 0;
+  }
+  function isOutsideId(id) {
+    var u = String(id || '').trim().toUpperCase();
+    return ['EXT', 'HT', 'CHALET'].some(function (p) { return u.indexOf(p) === 0; });
+  }
   function isParkType(st) {
     var s = norm(st);
     return s.indexOf('park') >= 0 || s.indexOf('parc') >= 0 || s.indexOf('hors plan') >= 0 || s.indexOf('boutique') >= 0;
@@ -129,29 +137,45 @@
     var u = String(id || '').trim().toUpperCase();
     return (C.PARK_PREFIXES || ['PARK', 'HP-', 'PARC']).some(function (p) { return u.indexOf(p) === 0; });
   }
-  function isParkStore(x) {
-    if (!x) return false;
+  function zoneTypeOf(x) {
+    if (!x) return 'tent';
     var sid = String(x.stand_id || '').trim();
-    if (isParkType(x.stand_type) || isParkId(sid)) return true;
-    return sid ? !zoneById[sid] : false;
+    if (isOutsideType(x.stand_type) || (sid && !zoneById[sid] && isOutsideId(sid))) return 'outside';
+    if (isParkType(x.stand_type) || isParkId(sid) || (sid && !zoneById[sid])) return 'park';
+    return 'tent';
   }
+  function isParkStore(x) { return zoneTypeOf(x) === 'park'; }
   function exKey(x) { return x._key || x.stand_id; }
   function visibleExhibitors() {
     var out = [];
     rows('exhibitors').forEach(function (x, idx) {
       if (norm(x.status) !== 'confirmed' || !(x.brand_name_fr || x.brand_name_ar)) return;
-      if (!x.stand_id && !isParkType(x.stand_type)) return;
-      x._park = isParkStore(x);
-      x._key = x.stand_id || ('PARK-' + (idx + 1));
+      if (!x.stand_id && !isParkType(x.stand_type) && !isOutsideType(x.stand_type)) return;
+      var zt = zoneTypeOf(x);
+      x._zoneType = zt;
+      x._park = zt === 'park';
+      x._outside = zt === 'outside';
+      x._offMap = zt !== 'tent';
+      x._key = x.stand_id || ((zt === 'outside' ? 'EXT-' : 'PARK-') + (idx + 1));
       out.push(x);
     });
     return out;
   }
+  function isFeaturedRow(a) {
+    var s = norm(a.status);
+    if (['featured', 'headliner', 'vedette', 'tete d\'affiche', 'star'].indexOf(s) >= 0) return true;
+    var f = norm(a.featured || a.highlight || '');
+    return ['oui', 'yes', '1', 'true', 'featured', 'star', 'headliner', 'vedette'].indexOf(f) >= 0;
+  }
   function visiblePlanning() {
     return rows('planning').filter(function (a) {
       var s = norm(a.status);
-      return ['confirmed', 'updated', 'cancelled', 'a confirmer'].indexOf(s) >= 0 && a.date && (a.activity_fr || a.activity_ar);
-    }).map(function (a) { a._st = norm(a.status); return a; });
+      return ['confirmed', 'updated', 'cancelled', 'a confirmer', 'featured', 'headliner', 'vedette', 'tete d\'affiche', 'star'].indexOf(s) >= 0 && a.date && (a.activity_fr || a.activity_ar);
+    }).map(function (a) {
+      a._st = norm(a.status);
+      a._feat = a._st !== 'cancelled' && isFeaturedRow(a);
+      return a;
+    });
   }
   function visibleExperiences() {
     return rows('experiences').filter(function (a) {
@@ -251,7 +275,9 @@
     var k = exKey(x), fav = isFav(k);
     var tagHtml = x._park
       ? '<span class="tag park-tag">🎡 ' + esc(t('parkBadge')) + '</span>'
-      : '<span class="tag">' + esc(x.stand_id) + '</span>';
+      : (x._outside
+        ? '<span class="tag out-tag">🏕️ ' + esc(t('outsideBadge')) + '</span>'
+        : '<span class="tag">' + esc(x.stand_id) + '</span>');
     return '<div class="card-wrap"><button class="card" data-stand="' + esc(k) + '">' + logoBox(x) +
       '<div class="cbody"><b>' + esc(loc(x, 'brand_name')) + '</b>' +
       '<div class="small">' + esc(loc(x, 'category')) + '</div>' +
@@ -365,7 +391,9 @@
     sortByName(visibleExhibitors()).forEach(function (x) {
       if (hits.length >= 8) return;
       if (norm([x.brand_name_fr, x.brand_name_ar, x.category_fr, x.category_ar, x.stand_id, x.description_fr, x.description_ar].join(' ')).indexOf(q) >= 0) {
-        hits.push('<button class="hres" type="button" data-stand="' + esc(exKey(x)) + '"><div class="hres-main"><b>' + esc(loc(x, 'brand_name')) + '</b><span>' + esc(loc(x, 'category')) + (x._park ? '' : ' · ' + esc(x.stand_id)) + '</span></div><span class="hres-type' + (x._park ? ' park' : '') + '">' + esc(x._park ? t('homeTypePark') : x.stand_id) + '</span></button>');
+        var bCls = x._park ? ' park' : (x._outside ? ' exp' : '');
+        var bTxt = x._park ? t('homeTypePark') : (x._outside ? t('locOutside') : x.stand_id);
+        hits.push('<button class="hres" type="button" data-stand="' + esc(exKey(x)) + '"><div class="hres-main"><b>' + esc(loc(x, 'brand_name')) + '</b><span>' + esc(loc(x, 'category')) + (x._offMap ? '' : ' · ' + esc(x.stand_id)) + '</span></div><span class="hres-type' + bCls + '">' + esc(bTxt) + '</span></button>');
       }
     });
     visiblePlanning().forEach(function (a) {
@@ -469,7 +497,7 @@
     if (tn.date > last) return head + '<p class="msg">' + t('nowAfter') + '</p></section>';
     if (!S.loaded) return head + skelHtml(2) + '</section>';
     if (failed('planning')) return head + '<p class="msg">' + t('sectionError') + '</p>' + foot;
-    var live = visiblePlanning().filter(function (a) { return a.date === tn.date && (a._st === 'confirmed' || a._st === 'updated') && toMin(a.start_time) != null; });
+    var live = visiblePlanning().filter(function (a) { return a.date === tn.date && (a._st === 'confirmed' || a._st === 'updated' || a._feat) && toMin(a.start_time) != null; });
     var nowL = live.filter(function (a) {
       var s = toMin(a.start_time), e = toMin(a.end_time), end = (e != null && e > s) ? e : s + C.DEFAULT_DURATION_MIN;
       return s <= tn.min && tn.min < end;
@@ -504,7 +532,7 @@
 
   function confirmedMap() {
     var m = {};
-    visibleExhibitors().forEach(function (x) { if (!x._park && zoneById[x.stand_id]) m[x.stand_id] = x; });
+    visibleExhibitors().forEach(function (x) { if (!x._offMap && zoneById[x.stand_id]) m[x.stand_id] = x; });
     return m;
   }
 
@@ -532,7 +560,7 @@
     return out + sel + overlays;            // zone sélectionnée au-dessus, badges photo par-dessus sans bloquer le clic
   }
   function mapChips() {
-    var base = visibleExhibitors().filter(function (x) { return !x._park; });
+    var base = visibleExhibitors().filter(function (x) { return !x._offMap; });
     return base.length ? chipsHtml(base, S.mapCat, 'data-mapcat') : '';
   }
   function resultsHtml(q) {
@@ -548,6 +576,8 @@
     list.forEach(function (x) {
       if (x._park) {
         hits.push('<button class="res" data-stand="' + esc(exKey(x)) + '"><b>' + esc(loc(x, 'brand_name')) + '</b><span class="tag park-tag">🎡 ' + esc(t('locPark')) + '</span></button>');
+      } else if (x._outside) {
+        hits.push('<button class="res" data-stand="' + esc(exKey(x)) + '"><b>' + esc(loc(x, 'brand_name')) + '</b><span class="tag out-tag">🏕️ ' + esc(t('locOutside')) + '</span></button>');
       } else {
         hits.push('<button class="res" data-pick="' + esc(x.stand_id) + '"><b>' + esc(loc(x, 'brand_name')) + '</b><span class="tag">' + esc(x.stand_id) + '</span></button>');
       }
@@ -715,7 +745,7 @@
 
   function locTabsHtml() {
     return '<div class="loc-tabs" id="locTabs" role="tablist">' +
-      [['all', 'locAll'], ['tent', 'locTent'], ['park', 'locPark']].map(function (p) {
+      [['all', 'locAll'], ['tent', 'locTent'], ['outside', 'locOutside'], ['park', 'locPark']].map(function (p) {
         return '<button class="loc-tab' + (S.loc === p[0] ? ' on' : '') + '" type="button" role="tab" data-loc="' + p[0] + '">' + esc(t(p[1])) + '</button>';
       }).join('') + '</div>';
   }
@@ -740,7 +770,7 @@
     return h + '<div class="cards" id="exList" data-food="' + (foodOnly ? 1 : 0) + '">' + exListHtml(base, foodOnly) + '</div>';
   }
   function favMapBarHtml() {
-    var tentFavs = visibleExhibitors().filter(function (x) { return !x._park && isFav(exKey(x)); }).length;
+    var tentFavs = visibleExhibitors().filter(function (x) { return !x._offMap && isFav(exKey(x)); }).length;
     if (!tentFavs) return '';
     return '<div id="favMapBar" class="fav-map-bar"><span>♥ <b>' + tentFavs + '</b> ' + esc(t('favFilter')) + '</span><a class="btn sm gold" href="#/map/FAVS">' + SVG_ICON.map + ' ' + esc(t('favOnMap')) + '</a></div>';
   }
@@ -776,12 +806,14 @@
   function exListHtml(base, foodOnly) {
     var q = norm(S.q), list = base;
     if (!foodOnly) {
-      if (S.loc === 'tent') list = list.filter(function (x) { return !x._park; });
+      if (S.loc === 'tent') list = list.filter(function (x) { return !x._offMap; });
+      else if (S.loc === 'outside') list = list.filter(function (x) { return x._outside; });
       else if (S.loc === 'park') list = list.filter(function (x) { return x._park; });
       if (S.loc === 'park' && !list.length) return '<div class="empty">' + t('parkEmpty') + '</div>';
+      if (S.loc === 'outside' && !list.length) return '<div class="empty">' + t('outsideEmpty') + '</div>';
       if (S.cat === 'fav') list = list.filter(function (x) { return isFav(exKey(x)); });
       else if (S.cat !== 'all') list = list.filter(function (x) { return norm(x.category_fr) === norm(S.cat); });
-      if (q) list = list.filter(function (x) { return norm([x.brand_name_fr, x.brand_name_ar, x.category_fr, x.category_ar, x.stand_id, x._park ? t('locPark') : ''].join(' ')).indexOf(q) >= 0; });
+      if (q) list = list.filter(function (x) { return norm([x.brand_name_fr, x.brand_name_ar, x.category_fr, x.category_ar, x.stand_id, x._park ? t('locPark') : (x._outside ? t('locOutside') : '')].join(' ')).indexOf(q) >= 0; });
     }
     if (!list.length) return '<div class="empty">' + t('noResult') + '</div>';
     return sortByName(list).map(exCard).join('');
@@ -802,18 +834,26 @@
     var items = visiblePlanning().filter(function (a) { return a.date === S.day; })
       .sort(function (a, b) { return (toMin(a.start_time) == null ? 9999 : toMin(a.start_time)) - (toMin(b.start_time) == null ? 9999 : toMin(b.start_time)); });
     if (!items.length) return '<div class="empty">' + t('noProgram') + '</div>';
-    return items.map(function (a, idx) {
-      var tm = hhmm(a.start_time) + (hhmm(a.end_time) ? ' – ' + hhmm(a.end_time) : ''), img = safeUrl(a.image_url), b = badge(a._st);
-      var top = (tm || b) ? '<div class="etop">' + (tm ? '<time>' + SVG_ICON.clock + ' ' + esc(tm) + '</time>' : '<span></span>') + b + '</div>' : '';
+    var headliners = [];
+    var cards = items.map(function (a, idx) {
+      var tm = hhmm(a.start_time) + (hhmm(a.end_time) ? ' – ' + hhmm(a.end_time) : ''), img = safeUrl(a.image_url);
+      var b = (a._feat ? '<span class="badge b-feat">' + esc(t('headlinerBadge')) + '</span>' : '') + badge(a._st);
+      var top = (tm || b) ? '<div class="etop">' + (tm ? '<time>' + SVG_ICON.clock + ' ' + esc(tm) + '</time>' : '<span></span>') + '<div style="display:flex;gap:5px;flex-wrap:wrap">' + b + '</div></div>' : '';
       var calBtn = (a._st !== 'cancelled' && hhmm(a.start_time))
         ? '<div class="ev-foot"><span></span><button class="cal-btn" type="button" data-cal="' + esc(a.date) + '|' + esc(idx) + '">' + SVG_ICON.calPlus + ' <span>' + esc(t('addCal')) + '</span></button></div>'
         : '';
-      return '<div class="event' + (a._st === 'cancelled' ? ' cancelled' : '') + '">' + top +
+      var inner = top +
         '<b>' + esc(loc(a, 'activity')) + '</b>' +
         (loc(a, 'location') ? '<div class="small meta-row">' + SVG_ICON.pin + ' ' + esc(loc(a, 'location')) + '</div>' : '') +
         (loc(a, 'description') ? '<div>' + esc(loc(a, 'description')) + '</div>' : '') +
-        (img ? '<img class="eimg" src="' + esc(img) + '" alt="" loading="lazy" data-fb="1">' : '') + calBtn + '</div>';
+        (img ? '<img class="eimg" src="' + esc(img) + '" alt="" loading="lazy" data-fb="1">' : '') + calBtn;
+      if (a._feat) headliners.push('<div class="headliner-card">' + inner + '</div>');
+      return '<div class="event' + (a._feat ? ' featured' : '') + (a._st === 'cancelled' ? ' cancelled' : '') + '">' + inner + '</div>';
     }).join('');
+    var topBox = headliners.length
+      ? '<section class="headliner-box"><div class="headliner-title">' + SVG_ICON.star + '<span>' + esc(t('headlinerSection')) + '</span></div>' + headliners.join('') + '</section>'
+      : '';
+    return topBox + cards;
   }
 
   function viewExperiences() {
@@ -992,11 +1032,13 @@
     var k = exKey(x), fav = isFav(k), name = loc(x, 'brand_name');
     var locRow = x._park
       ? '<div class="kv"><span>' + t('iVenue') + '</span><b>🎡 ' + esc(t('parkBadge')) + '</b></div>'
-      : '<div class="kv"><span>' + t('stand') + '</span><b>' + esc(x.stand_id) + '</b></div>';
-    var primaryCta = x._park
+      : (x._outside
+        ? '<div class="kv"><span>' + t('iVenue') + '</span><b>🏕️ ' + esc(t('outsideBadge')) + '</b></div>'
+        : '<div class="kv"><span>' + t('stand') + '</span><b>' + esc(x.stand_id) + '</b></div>');
+    var primaryCta = x._offMap
       ? '<a class="btn gold" href="#/info" data-act="close">' + SVG_ICON.compass + ' ' + esc(t('tInfo')) + '</a>'
       : '<a class="btn gold" href="#/map/' + esc(x.stand_id) + '" data-act="close">' + SVG_ICON.map + ' ' + t('seeOnMap') + '</a>';
-    var shareHash = x._park ? '#/park' : '#/map/' + x.stand_id;
+    var shareHash = x._park ? '#/park' : (x._outside ? '#/exhibitors' : '#/map/' + x.stand_id);
     box.innerHTML = '<div class="sheet" role="document"><button class="x" data-act="close" aria-label="' + t('close') + '">×</button>' +
       (isSurprise ? '<div class="surprise-badge">' + SVG_ICON.dice + ' ' + esc(t('surpriseTitle')) + '</div><br>' : '') +
       logoBox(x, true) + '<h3>' + esc(name) + '</h3>' +
@@ -1004,6 +1046,7 @@
       (x.category_fr ? '<div class="kv"><span>' + t('category') + '</span><b>' + esc(loc(x, 'category')) + '</b></div>' : '') +
       (d ? '<p>' + esc(d) + '</p>' : '') +
       (x._park ? '<div class="photo-tip">🎡 ' + esc(t('parkLocationNote')) + '</div>' : '') +
+      (x._outside ? '<div class="photo-tip">🏕️ ' + esc(t('outsideLocationNote')) + '</div>' : '') +
       '<div class="actions">' +
       (ig ? '<a class="soc-btn ig" href="' + esc(ig) + '" target="_blank" rel="noopener">' + SVG_ICON.instagram + ' ' + t('instagram') + '</a>' : '') +
       (web ? '<a class="soc-btn web" href="' + esc(web) + '" target="_blank" rel="noopener">' + SVG_ICON.globe + ' ' + t('website') + '</a>' : '') +
