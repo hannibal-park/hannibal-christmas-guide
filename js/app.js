@@ -44,8 +44,9 @@
   }
   function isGameRow(a) {
     if (!a) return false;
-    var s = norm([a.activity_fr, a.activity_ar, a.description_fr, a.description_ar].join(' '));
-    return /(jeu|quiz|roue|tirage|cadeau|gagn|مسابقة|عجلة|السحب|جوائز)/.test(s);
+    // Titre uniquement (jamais la description) et mots entiers : évite « jeudi », « jeunes », « cadeaux » non confirmés
+    var s = ' ' + norm([a.activity_fr, a.activity_ar].join(' ')).replace(/[^a-z\u0600-\u06ff0-9]+/g, ' ') + ' ';
+    return /\s(jeu|jeux|quiz|roue|tirage|concours)\s/.test(s) || /(مسابقة|المسابقة|عجلة|السحب|كويز)/.test(s);
   }
   function toggleFav(id) {
     id = String(id || ''); if (!id) return;
@@ -215,7 +216,7 @@
   }
   function infoVal(m, k) {
     var x = m[k]; if (!x) return '';
-    if (norm(x.status) === 'a confirmer') return '';
+    if (['a confirmer', 'pending', 'en attente', 'hidden'].indexOf(norm(x.status)) >= 0) return '';
     return loc(x, 'value');
   }
   function sortByName(list) {
