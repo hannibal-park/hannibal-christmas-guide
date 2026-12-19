@@ -542,8 +542,6 @@
       '<p class="slogan" dir="ltr">' + t('slogan') + '</p>' +
       '<div id="heroCountdown">' + heroCountdownHtml() + '</div>' +
       '<div class="hero-meta"><span class="dates">' + SVG_ICON.experiences + ' ' + t('dates') + '</span><span class="venue-pill">' + SVG_ICON.pin + ' ' + t('venue') + '</span></div>' +
-      '<div class="hero-stats"><span>' + esc(t('statStands')) + '</span><i></i><span>' + esc(t('statDays')) + '</span><i></i><span>' + esc(t('statFree')) + '</span>' +
-      (parkN ? '<i></i><span>+ ' + parkN + ' ' + esc(t('parkSpotBadge')) + '</span>' : '') + '</div>' +
       '<div class="hero-ctas">' +
       '<a class="btn-hero-gold" href="#/map">' + SVG_ICON.map + ' ' + esc(t('tMap')) + '</a>' +
       '<a class="btn-hero-glass" href="#/program">' + SVG_ICON.star + ' ' + esc(t('tProgram')) + '</a>' +
@@ -555,7 +553,7 @@
       '<div id="homeResults" class="home-results">' + homeResultsHtml(S.homeQ) + '</div></div>';
 
     h += '<div id="installWrap">' + installBarHtml() + '</div>';
-    h += newsBox() + nextFeaturedHtml() + nowBox() + moodSectionHtml() + photoSpotlightHtml() + parkUniverseHtml();
+    h += newsBox() + nowBox() + moodSectionHtml();
 
     h += '<div class="grid">' + ['map', 'exhibitors', 'program', 'info', 'food', 'experiences', 'feedback'].map(function (k, idx) {
       var cls = 'tile' + (k === 'map' ? ' featured' : '');
