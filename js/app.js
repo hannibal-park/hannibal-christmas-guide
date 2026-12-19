@@ -1292,89 +1292,171 @@
   }
 
   /* ---------- Cadre Photo Souvenir Noël (Canvas 100 % client) ---------- */
-  var PF = { fmt: 'story', img: null, logo: null };
-  function loadLogoImg(cb) {
-    if (PF.logo && PF.logo.complete) return cb(PF.logo);
+  var PF = { fmt: 'story', img: null, logo: null, pubLogo: null };
+  function loadOneImg(src, key, cb) {
+    if (PF[key] && PF[key].complete && PF[key].naturalWidth) return cb(PF[key]);
     if (typeof Image === 'undefined') return cb(null);
     var im = new Image();
-    im.onload = function () { PF.logo = im; cb(im); };
+    im.onload = function () { PF[key] = im; cb(im); };
     im.onerror = function () { cb(null); };
-    im.src = 'assets/logo-hannibal-park.png';
+    im.src = src;
+  }
+  function loadFrameLogos(cb) {
+    var left = 2, done = function () { if (--left <= 0) cb(); };
+    loadOneImg('assets/logo-hannibal-park.png', 'logo', done);
+    loadOneImg('assets/partenaires/hannibal-pub-events.png', 'pubLogo', done);
+  }
+  function roundPath(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    if (ctx.roundRect) { ctx.roundRect(x, y, w, h, r); return; }
+    ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath();
+  }
+  function drawSparkleStar(ctx, cx, cy, outerR, fill) {
+    var innerR = outerR * 0.32;
+    ctx.save(); ctx.fillStyle = fill; ctx.beginPath();
+    for (var i = 0; i < 8; i++) {
+      var a = (i * Math.PI) / 4, r = i % 2 === 0 ? outerR : innerR;
+      var sx = cx + Math.cos(a) * r, sy = cy + Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+    }
+    ctx.closePath(); ctx.fill(); ctx.restore();
   }
   function renderPhotoFrame() {
     var cv = $('#frameCanvas'); if (!cv || !cv.getContext) return;
-    var W = 1080, H = PF.fmt === 'story' ? 1920 : 1080;
+    var W = 1080, story = PF.fmt === 'story', H = story ? 1920 : 1080;
     cv.width = W; cv.height = H;
     var ctx = cv.getContext('2d');
-    var pad = 54, topH = PF.fmt === 'story' ? 230 : 140, botH = PF.fmt === 'story' ? 270 : 180;
+    var pad = story ? 48 : 42, topH = story ? 268 : 162, botH = story ? 248 : 172;
     var px = pad, py = topH, pw = W - pad * 2, ph = H - topH - botH;
 
+    // 1. Fond velours de Noël + halos dorés
     var bg = ctx.createLinearGradient(0, 0, W, H);
-    bg.addColorStop(0, '#470713'); bg.addColorStop(0.5, '#8c1428'); bg.addColorStop(1, '#102544');
+    bg.addColorStop(0, '#3a0410'); bg.addColorStop(0.45, '#7c1024'); bg.addColorStop(0.78, '#3f0917'); bg.addColorStop(1, '#0b1d36');
     ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    var glowTop = ctx.createRadialGradient(W / 2, topH * 0.55, 20, W / 2, topH * 0.55, 520);
+    glowTop.addColorStop(0, 'rgba(248,226,163,0.28)'); glowTop.addColorStop(1, 'rgba(248,226,163,0)');
+    ctx.fillStyle = glowTop; ctx.fillRect(0, 0, W, topH + 140);
+    var glowBot = ctx.createRadialGradient(W / 2, H - botH * 0.45, 20, W / 2, H - botH * 0.45, 520);
+    glowBot.addColorStop(0, 'rgba(233,195,106,0.22)'); glowBot.addColorStop(1, 'rgba(233,195,106,0)');
+    ctx.fillStyle = glowBot; ctx.fillRect(0, H - botH - 120, W, botH + 120);
 
-    for (var i = 0; i < 42; i++) {
-      var sx = ((i * 197) % W), sy = ((i * 313) % H), sr = 2 + (i % 4);
-      ctx.beginPath(); ctx.arc(sx, sy, sr, 0, Math.PI * 2);
-      ctx.fillStyle = i % 2 ? 'rgba(248,226,163,0.45)' : 'rgba(255,255,255,0.35)';
+    // 2. Bokeh festif doux sur le bord
+    for (var b = 0; b < 22; b++) {
+      var bx = ((b * 211 + 43) % W), by = ((b * 283 + 17) % H), br = 12 + (b % 4) * 9;
+      ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2);
+      ctx.fillStyle = b % 2 ? 'rgba(248,226,163,0.11)' : 'rgba(255,255,255,0.08)';
       ctx.fill();
     }
 
+    // 3. Guirlande lumineuse en haut
     ctx.save();
-    var r = 34;
-    ctx.beginPath();
-    ctx.moveTo(px + r, py); ctx.lineTo(px + pw - r, py); ctx.quadraticCurveTo(px + pw, py, px + pw, py + r);
-    ctx.lineTo(px + pw, py + ph - r); ctx.quadraticCurveTo(px + pw, py + ph, px + pw - r, py + ph);
-    ctx.lineTo(px + r, py + ph); ctx.quadraticCurveTo(px, py + ph, px, py + ph - r);
-    ctx.lineTo(px, py + r); ctx.quadraticCurveTo(px, py, px + r, py); ctx.closePath();
-    ctx.clip();
+    ctx.strokeStyle = 'rgba(248,226,163,0.45)'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(-10, story ? 24 : 14);
+    ctx.quadraticCurveTo(W / 2, story ? 62 : 34, W + 10, story ? 24 : 14); ctx.stroke();
+    var bulbs = 11;
+    for (var g = 0; g < bulbs; g++) {
+      var gt = (g + 0.5) / bulbs;
+      var gx = gt * W;
+      var gy = (1 - gt) * (1 - gt) * (story ? 24 : 14) + 2 * (1 - gt) * gt * (story ? 62 : 34) + gt * gt * (story ? 24 : 14);
+      var gg = ctx.createRadialGradient(gx, gy + 6, 1, gx, gy + 6, 18);
+      gg.addColorStop(0, g % 2 ? 'rgba(255,245,200,0.95)' : 'rgba(255,214,120,0.95)');
+      gg.addColorStop(1, 'rgba(255,214,120,0)');
+      ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(gx, gy + 6, 18, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff9df'; ctx.beginPath(); ctx.arc(gx, gy + 6, 4.5, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
 
+    // 4. Fenêtre photo arrondie
+    ctx.save();
+    roundPath(ctx, px, py, pw, ph, 38); ctx.clip();
     if (PF.img) {
       var iw = PF.img.naturalWidth || PF.img.width, ih = PF.img.naturalHeight || PF.img.height;
       var scale = Math.max(pw / iw, ph / ih), dw = iw * scale, dh = ih * scale;
       ctx.drawImage(PF.img, px + (pw - dw) / 2, py + (ph - dh) / 2, dw, dh);
+      // Léger vignettage chaud en bas de la photo pour un rendu Instagrammable
+      var vig = ctx.createLinearGradient(0, py + ph - 120, 0, py + ph);
+      vig.addColorStop(0, 'rgba(0,0,0,0)'); vig.addColorStop(1, 'rgba(30,4,12,0.34)');
+      ctx.fillStyle = vig; ctx.fillRect(px, py + ph - 120, pw, 120);
     } else {
       var pbg = ctx.createLinearGradient(px, py, px, py + ph);
-      pbg.addColorStop(0, '#2a0913'); pbg.addColorStop(1, '#102544');
+      pbg.addColorStop(0, '#2a0814'); pbg.addColorStop(1, '#102544');
       ctx.fillStyle = pbg; ctx.fillRect(px, py, pw, ph);
-      ctx.fillStyle = 'rgba(248,226,163,0.85)';
+      ctx.fillStyle = 'rgba(248,226,163,0.9)';
       ctx.font = 'bold 34px "Plus Jakarta Sans", Arial, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText('📸  ' + t('framePlaceholder'), W / 2, py + ph / 2);
     }
     ctx.restore();
 
-    ctx.strokeStyle = '#e9c36a'; ctx.lineWidth = 6;
-    ctx.beginPath();
-    if (ctx.roundRect) ctx.roundRect(px, py, pw, ph, 34); else ctx.rect(px, py, pw, ph);
-    ctx.stroke();
+    // Double cadre doré chic + étoiles aux coins
+    ctx.save();
+    ctx.strokeStyle = 'rgba(248,226,163,0.35)'; ctx.lineWidth = 2;
+    roundPath(ctx, px - 8, py - 8, pw + 16, ph + 16, 44); ctx.stroke();
+    var fg = ctx.createLinearGradient(px, py, px + pw, py + ph);
+    fg.addColorStop(0, '#fff2c2'); fg.addColorStop(0.5, '#e9c36a'); fg.addColorStop(1, '#f8e2a3');
+    ctx.strokeStyle = fg; ctx.lineWidth = 6;
+    roundPath(ctx, px, py, pw, ph, 38); ctx.stroke();
+    drawSparkleStar(ctx, px + 4, py + 4, 18, '#fff2c2');
+    drawSparkleStar(ctx, px + pw - 4, py + 4, 18, '#fff2c2');
+    drawSparkleStar(ctx, px + 4, py + ph - 4, 18, '#f8e2a3');
+    drawSparkleStar(ctx, px + pw - 4, py + ph - 4, 18, '#f8e2a3');
+    ctx.restore();
 
+    // 5. En-tête festif Instagrammable
+    ctx.save();
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#f8e2a3';
-    ctx.font = 'bold 28px "Plus Jakarta Sans", Arial, sans-serif';
-    ctx.fillText('HANNIBAL PARK · SOUSSE', W / 2, PF.fmt === 'story' ? 98 : 60);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold ' + (PF.fmt === 'story' ? '52' : '42') + 'px Georgia, serif';
-    ctx.fillText('HANNIBAL CHRISTMAS MARKET', W / 2, PF.fmt === 'story' ? 168 : 112);
+    var pillY = story ? 74 : 40, pillW = story ? 390 : 340, pillH = story ? 40 : 32;
+    ctx.fillStyle = 'rgba(248,226,163,0.16)';
+    ctx.strokeStyle = 'rgba(248,226,163,0.6)'; ctx.lineWidth = 2;
+    roundPath(ctx, W / 2 - pillW / 2, pillY, pillW, pillH, 999); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fff2c2';
+    ctx.font = 'bold ' + (story ? '20' : '17') + 'px "Plus Jakarta Sans", Arial, sans-serif';
+    ctx.fillText('✨ THE MAGIC OF CHRISTMAS ✨', W / 2, pillY + pillH * 0.68);
 
+    ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 3;
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold ' + (story ? '54' : '42') + 'px Georgia, serif';
+    ctx.fillText('HANNIBAL CHRISTMAS MARKET', W / 2, story ? 182 : 118);
+    ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+
+    ctx.fillStyle = '#f8e2a3';
+    ctx.font = 'bold ' + (story ? '24' : '20') + 'px "Plus Jakarta Sans", Arial, sans-serif';
+    ctx.fillText('24–27 DÉCEMBRE 2026  ·  HANNIBAL PARK, SOUSSE', W / 2, story ? 228 : 146);
+    ctx.restore();
+
+    // 6. Pied de cadre avec les DEUX logos (Hannibal Park + Hannibal Pub & Events)
     var footY = H - botH;
+    var logoSize = story ? 148 : 110;
+    var logoCy = footY + botH / 2;
+
     if (PF.logo) {
-      var lh = PF.fmt === 'story' ? 140 : 106, lw = lh * (PF.logo.width / Math.max(1, PF.logo.height));
-      var lx = 68, ly = footY + (botH - lh) / 2;
-      ctx.fillStyle = '#fffaf0';
-      ctx.beginPath();
-      if (ctx.roundRect) ctx.roundRect(lx - 12, ly - 10, lw + 24, lh + 20, 24);
-      else ctx.rect(lx - 12, ly - 10, lw + 24, lh + 20);
-      ctx.fill();
+      var lh = logoSize, lw = lh * (PF.logo.width / Math.max(1, PF.logo.height));
+      var lx = 64, ly = logoCy - lh / 2;
+      ctx.fillStyle = 'rgba(255,250,240,0.96)';
+      ctx.strokeStyle = 'rgba(233,195,106,0.75)'; ctx.lineWidth = 3;
+      roundPath(ctx, lx - 12, ly - 10, lw + 24, lh + 20, 26); ctx.fill(); ctx.stroke();
       ctx.drawImage(PF.logo, lx, ly, lw, lh);
     }
-    ctx.textAlign = 'right';
-    ctx.fillStyle = '#f8e2a3';
-    ctx.font = 'bold 34px "Plus Jakarta Sans", Arial, sans-serif';
-    ctx.fillText('24–27 DÉCEMBRE 2026', W - 64, footY + botH * 0.44);
+    if (PF.pubLogo) {
+      var ph2 = logoSize + 10, pw2 = ph2 * (PF.pubLogo.width / Math.max(1, PF.pubLogo.height));
+      var rx = W - 64 - pw2, ry = logoCy - ph2 / 2;
+      ctx.drawImage(PF.pubLogo, rx, ry, pw2, ph2);
+    }
+
+    // Centre : signature Instagram (sans "One Scan...")
+    ctx.save();
+    ctx.textAlign = 'center';
+    drawSparkleStar(ctx, W / 2, logoCy - (story ? 48 : 38), 11, '#f8e2a3');
     ctx.fillStyle = '#ffffff';
-    ctx.font = 'italic 26px Georgia, serif';
-    ctx.fillText('One Scan. Everything You Need.', W - 64, footY + botH * 0.68);
+    ctx.font = 'bold ' + (story ? '28' : '24') + 'px "Plus Jakarta Sans", Arial, sans-serif';
+    ctx.fillText('@hannibalpark_sousse', W / 2, logoCy + 2);
+    ctx.fillStyle = '#f8e2a3';
+    ctx.font = 'italic ' + (story ? '23' : '20') + 'px Georgia, serif';
+    ctx.fillText('#HannibalChristmasMarket', W / 2, logoCy + (story ? 38 : 32));
+    ctx.restore();
   }
   function openPhotoFrame() {
     var box = $('#modal');
@@ -1393,7 +1475,7 @@
       '<button class="btn sm" type="button" data-act="frameshare">' + SVG_ICON.share + ' ' + esc(t('frameShare')) + '</button>' +
       '</div></div>';
     box.classList.remove('hidden'); document.body.classList.add('noscroll');
-    loadLogoImg(function () { renderPhotoFrame(); });
+    loadFrameLogos(function () { renderPhotoFrame(); });
     track('open_photo_frame', {});
     var c = $('.x', box); if (c) c.focus();
   }
