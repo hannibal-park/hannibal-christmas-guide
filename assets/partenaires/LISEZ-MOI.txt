@@ -1,0 +1,30 @@
+DOSSIER PARTENAIRES & SOUTIENS
+==============================
+Les logos mis ici defilent en boucle dans une bande en bas de toutes les pages du site.
+Tant que partners.json est vide ([]), la bande n'apparait pas (rien n'est invente).
+
+COMMENT AJOUTER UN PARTENAIRE (3 etapes)
+  1. Mettre le logo dans CE dossier (assets/partenaires/).
+     Formats : PNG (fond transparent de preference), SVG, JPG, WEBP.
+     Conseil : logo horizontal, largeur 400 a 600 px, moins de 100 Ko, nom sans accent ni espace
+     (ex : banque-zitouna.png).
+  2. Ouvrir partners.json et ajouter une ligne dans la liste :
+
+     [
+       { "name": "Nom du partenaire", "logo": "nom-du-fichier.png", "url": "https://www.instagram.com/xxxx" },
+       { "name": "Autre soutien",     "logo": "autre-logo.svg" }
+     ]
+
+     - "name"  : obligatoire (lu par les lecteurs d'ecran).
+     - "logo"  : obligatoire, nom exact du fichier ajoute a l'etape 1.
+     - "url"   : facultatif (lien https vers Instagram / site). Sans url, le logo n'est pas cliquable.
+     - Pour cacher temporairement un partenaire : ajouter  "status": "Hidden".
+     - Attention aux virgules : une virgule entre chaque ligne, aucune apres la derniere.
+  3. Envoyer sur GitHub (Add file > Upload files) le logo ET partners.json dans assets/partenaires/,
+     puis Ctrl+F5 apres 1-2 minutes.
+
+REGLES
+  - Ne mettre que des partenaires / soutiens CONFIRMES par Hannibal Park, avec leur accord pour le logo.
+  - L'ordre dans partners.json = l'ordre d'affichage.
+  - La bande se met en pause quand on touche ou survole un logo.
+  - Si un fichier logo est introuvable, il est simplement ignore (le site ne plante pas).

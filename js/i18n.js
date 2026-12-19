@@ -187,6 +187,7 @@ window.I18N = {
       "Décoration & Ambiance": "Décoration & Ambiance"
     },
     followUs: "Suivez Hannibal Park",
+    partnersTitle: "Nos partenaires & soutiens",
     news: "Informations importantes",
     footerDates: "24–27 Décembre 2026",
     footerCall: "Appel / WhatsApp",
@@ -379,6 +380,7 @@ window.I18N = {
       "Décoration & Ambiance": "الديكور والأجواء"
     },
     followUs: "تابعوا حنبعل بارك",
+    partnersTitle: "شركاؤنا وداعمونا",
     news: "معلومات هامة",
     footerDates: "24 – 27 ديسمبر 2026",
     footerCall: "اتصال / واتساب",
