@@ -359,7 +359,6 @@
       '<div>' +
       '<span class="photo-spotlight-badge">' + esc(t('photoSpotBadge')) + '</span>' +
       '<h3>' + esc(t('photoSpotTitle')) + '</h3>' +
-      '<p>' + esc(t('photoSpotSub')) + '</p>' +
       '</div></div>' +
       '<a class="btn sm gold" href="#/map/SL-05">' + esc(t('photoSpotCta')) + '</a>' +
       '</section>';
@@ -377,11 +376,9 @@
     return '<section class="park-universe">' +
       '<span class="pu-badge">🎡 ' + esc(t('puBadge')) + '</span>' +
       '<h3>' + esc(t('puTitle')) + '</h3>' +
-      '<p>' + esc(t('puSub')) + '</p>' +
       (pills.length ? '<div class="pu-pills">' + pills.map(function (p) { return '<span class="pu-pill">' + p + '</span>'; }).join('') + '</div>' : '') +
       '<div class="pu-actions">' +
       (parkN ? '<a class="btn sm gold" href="#/park">' + SVG_ICON.park + ' ' + esc(t('puCtaStores')) + ' (' + parkN + ')</a>' : '') +
-      '<a class="btn sm glass-light" href="#/experiences">' + SVG_ICON.sparkles + ' ' + esc(t('puCtaExp')) + '</a>' +
       (mapsUrl ? '<a class="btn sm glass-light" href="' + esc(mapsUrl) + '" target="_blank" rel="noopener">' + SVG_ICON.compass + ' ' + esc(t('puCtaRoute')) + '</a>' : '') +
       '<button class="btn sm glass-light" type="button" data-act="shareguide">' + SVG_ICON.share + ' ' + esc(t('inviteBtn')) + '</button>' +
       '</div></section>';
@@ -429,11 +426,11 @@
       { id: 'photo', cls: 'photo', ico: '📸', tk: 'moodPhoto', dk: 'moodPhotoD' }
     ];
     return '<section class="mood-sec">' +
-      '<div class="sec-head"><h2>' + esc(t('moodTitle')) + '</h2><span>' + esc(t('moodSub')) + '</span></div>' +
+      '<div class="sec-head"><h2>' + esc(t('moodTitle')) + '</h2></div>' +
       '<div class="mood-grid">' + moods.map(function (m) {
         return '<a class="mood-card ' + m.cls + '" href="#/mood/' + m.id + '">' +
           '<span class="mood-ico" aria-hidden="true">' + m.ico + '</span>' +
-          '<div><b>' + esc(t(m.tk)) + '</b><span>' + esc(t(m.dk)) + '</span></div></a>';
+          '<div><b>' + esc(t(m.tk)) + '</b></div></a>';
       }).join('') + '</div></section>';
   }
 
