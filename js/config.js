@@ -14,7 +14,8 @@
       information: csv("1839397092"),
       categories:  csv("963763644"),
       experiences: csv("1203692547"),
-      updates:     csv("1515699425")
+      updates:     csv("1515699425"),
+      wheel:       csv("2074528807")
     },
 
     // Lien du Google Form d'avis (Option A : formulaire intégré + lien externe)
@@ -56,6 +57,9 @@
     PHOTO_SPOTS: ["SL-05", "SL-06"],
 
     // Préfixes ou types indiquant un commerce permanent du parc (hors plan de la tente)
-    PARK_PREFIXES: ["PARK", "HP-", "PARC"]
+    PARK_PREFIXES: ["PARK", "HP-", "PARC"],
+
+    // Empreinte salée du code animateur de la Roue de la Chance (jamais en clair)
+    WHEEL_PIN_HASH: "fe2c4b4a-d2d893a0"
   };
 })();

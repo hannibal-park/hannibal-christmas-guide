@@ -133,7 +133,7 @@
   function refresh(manual) {
     if (S.loading) return Promise.resolve();
     S.loading = true; busy(true);
-    var keys = Object.keys(C.SHEETS);
+    var keys = Object.keys(C.SHEETS).filter(function (k) { return !!C.SHEETS[k]; });
     return Promise.allSettled(keys.map(load)).then(function (res) {
       var okAny = false;
       res.forEach(function (r, i) {
@@ -275,6 +275,7 @@
     tiktok: '<svg viewBox="0 0 24 24"><path d="M16.6 5.82s.51.5 0 0A4.28 4.28 0 0 1 15.54 3h-3.09v12.4a2.59 2.59 0 0 1-2.59 2.5c-1.42 0-2.6-1.16-2.6-2.6 0-1.72 1.66-3.01 3.37-2.48V9.66c-3.45-.46-6.47 2.22-6.47 5.64 0 3.33 2.76 5.7 5.69 5.7 3.14 0 5.69-2.55 5.69-5.7V9.01a7.35 7.35 0 0 0 4.3 1.38V7.3s-1.88.09-3.24-1.48Z"/></svg>',
     globe: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="3" y1="12" x2="21" y2="12"/><path d="M12 3a14 14 0 0 1 4 9 14 14 0 0 1-4 9 14 14 0 0 1-4-9 14 14 0 0 1 4-9Z"/></svg>',
     dice: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/></svg>',
+    wheel: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.2"/><line x1="12" y1="3" x2="12" y2="9.8"/><line x1="12" y1="14.2" x2="12" y2="21"/><line x1="3" y1="12" x2="9.8" y2="12"/><line x1="14.2" y1="12" x2="21" y2="12"/><line x1="5.6" y1="5.6" x2="10.4" y2="10.4"/><line x1="13.6" y1="13.6" x2="18.4" y2="18.4"/><line x1="18.4" y1="5.6" x2="13.6" y2="10.4"/><line x1="10.4" y1="13.6" x2="5.6" y2="18.4"/></svg>',
     calPlus: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="3"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="12" y1="13" x2="12" y2="18"/><line x1="9.5" y1="15.5" x2="14.5" y2="15.5"/></svg>'
   };
 
@@ -506,6 +507,7 @@
       { href: '#/program', cls: liveNow ? 'live' : '', dot: liveNow, ico: 'bell', lbl: t('storyLive') },
       { href: '#/map/SL-05', cls: '', dot: false, ico: 'camera', lbl: t('storyPhoto') },
       { act: 'photoframe', cls: '', dot: false, ico: 'sparkles', lbl: t('storyFrame') },
+      { href: '#/wheel', cls: 'wheel', dot: false, ico: 'wheel', lbl: t('storyWheel') },
       { href: '#/food', cls: '', dot: false, ico: 'food', lbl: t('storyFood') }
     ];
     if (parkN) items.push({ href: '#/park', cls: 'park', dot: false, ico: 'park', lbl: t('storyPark') });
@@ -934,8 +936,11 @@
       var b = (a._feat ? '<span class="badge b-feat">' + esc(t('headlinerBadge')) + '</span>' : '') +
         (isGameRow(a) ? '<span class="badge b-game">' + esc(t('gameBadge')) + '</span>' : '') + badge(a._st);
       var top = (tm || b) ? '<div class="etop">' + (tm ? '<time>' + SVG_ICON.clock + ' ' + esc(tm) + '</time>' : '<span></span>') + '<div style="display:flex;gap:5px;flex-wrap:wrap">' + b + '</div></div>' : '';
-      var calBtn = (a._st !== 'cancelled' && hhmm(a.start_time))
-        ? '<div class="ev-foot"><span></span><button class="cal-btn" type="button" data-cal="' + esc(a.date) + '|' + esc(idx) + '">' + SVG_ICON.calPlus + ' <span>' + esc(t('addCal')) + '</span></button></div>'
+      var wheelBtn = (a._st !== 'cancelled' && /(roue|عجلة)/.test(norm([a.activity_fr, a.activity_ar].join(' '))))
+        ? '<a class="btn sm gold" href="#/wheel">' + esc(t('wheelGoBtn')) + '</a>'
+        : '';
+      var calBtn = (a._st !== 'cancelled' && (hhmm(a.start_time) || wheelBtn))
+        ? '<div class="ev-foot">' + (wheelBtn || '<span></span>') + (hhmm(a.start_time) ? '<button class="cal-btn" type="button" data-cal="' + esc(a.date) + '|' + esc(idx) + '">' + SVG_ICON.calPlus + ' <span>' + esc(t('addCal')) + '</span></button>' : '') + '</div>'
         : '';
       var inner = top +
         '<b>' + esc(loc(a, 'activity')) + '</b>' +
@@ -1502,6 +1507,360 @@
     if (!S.mapFs) document.body.classList.remove('noscroll');
   }
 
+  /* ---------- Roue de la Chance (Google Sheet + code animateur) ---------- */
+  var W = { unlocked: false, spinning: false, angle: 0, sound: true, fs: false, pinBuf: '', pinErr: '', log: [] };
+  try { var wl = JSON.parse(localStorage.getItem('hcm_wheel_log') || '[]'); if (Array.isArray(wl)) W.log = wl; } catch (e) {}
+  var WHEEL_COLORS = ['#9b1b30', '#102544', '#166546', '#c9942a', '#6e0f20', '#1b3b6f'];
+  var wheelCtxAudio = null;
+
+  function pinDigest(p) {
+    var s = 'hcm26:' + String(p || '').trim() + ':sousse';
+    var h1 = 0x811c9dc5, h2 = 0x9e3779b1;
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charCodeAt(i);
+      h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0;
+      h2 = Math.imul(h2 ^ (c + i), 0x85ebca6b) >>> 0;
+    }
+    return ('00000000' + h1.toString(16)).slice(-8) + '-' + ('00000000' + h2.toString(16)).slice(-8);
+  }
+  function checkWheelPin(code) {
+    return !!C.WHEEL_PIN_HASH && pinDigest(code) === C.WHEEL_PIN_HASH;
+  }
+  function prizeLogoSrc(u) {
+    u = String(u || '').trim();
+    if (!u) return '';
+    if (/^https:\/\//i.test(u)) return safeUrl(u);
+    return /^[\w\- .()]+\.(png|jpe?g|svg|webp|gif)$/i.test(u) ? 'assets/partenaires/' + encodeURIComponent(u) : '';
+  }
+  function visiblePrizes() {
+    var out = [];
+    rows('wheel').forEach(function (p, idx) {
+      if (!p || !(p.prize_fr || p.prize_ar)) return;
+      var st = norm(p.status);
+      if (['active', 'confirmed', 'epuise', 'sold out'].indexOf(st) < 0) return;
+      var copy = {};
+      Object.keys(p).forEach(function (k) { copy[k] = p[k]; });
+      copy._st = st;
+      copy._soldOut = (st === 'epuise' || st === 'sold out');
+      copy._feat = ['oui', 'yes', '1', 'true', 'featured'].indexOf(norm(p.featured)) >= 0;
+      copy._weight = Math.max(1, parseInt(p.weight, 10) || 1);
+      copy._logo = prizeLogoSrc(p.logo_url);
+      copy._id = p.prize_id || ('P-' + (idx + 1));
+      out.push(copy);
+    });
+    return out;
+  }
+  function activeWheelPrizes() {
+    return visiblePrizes().filter(function (p) { return !p._soldOut; });
+  }
+  function pickWeightedPrize(list) {
+    if (!list || !list.length) return null;
+    var total = 0;
+    list.forEach(function (p) { total += Math.max(1, p._weight || 1); });
+    var r = Math.random() * total, acc = 0;
+    for (var i = 0; i < list.length; i++) {
+      acc += Math.max(1, list[i]._weight || 1);
+      if (r < acc) return { prize: list[i], index: i };
+    }
+    return { prize: list[list.length - 1], index: list.length - 1 };
+  }
+  function getWheelAudio() {
+    if (!W.sound || typeof window === 'undefined') return null;
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      if (!wheelCtxAudio) wheelCtxAudio = new AC();
+      if (wheelCtxAudio.state === 'suspended') wheelCtxAudio.resume().catch(function () {});
+      return wheelCtxAudio;
+    } catch (e) { return null; }
+  }
+  function playWheelTick() {
+    var ac = getWheelAudio(); if (!ac) return;
+    try {
+      var osc = ac.createOscillator(), g = ac.createGain(), now = ac.currentTime;
+      osc.type = 'triangle'; osc.frequency.setValueAtTime(900, now);
+      osc.frequency.exponentialRampToValueAtTime(420, now + 0.022);
+      g.gain.setValueAtTime(0.14, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.024);
+      osc.connect(g); g.connect(ac.destination); osc.start(now); osc.stop(now + 0.025);
+    } catch (e) {}
+  }
+  function playWheelWin() {
+    var ac = getWheelAudio(); if (!ac) return;
+    try {
+      var notes = [523.25, 659.25, 783.99, 1046.5], now = ac.currentTime;
+      notes.forEach(function (freq, i) {
+        var osc = ac.createOscillator(), g = ac.createGain(), st = now + i * 0.11;
+        osc.type = 'triangle'; osc.frequency.setValueAtTime(freq, st);
+        g.gain.setValueAtTime(0.001, st); g.gain.linearRampToValueAtTime(0.16, st + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.001, st + 0.36);
+        osc.connect(g); g.connect(ac.destination); osc.start(st); osc.stop(st + 0.38);
+      });
+    } catch (e) {}
+  }
+  function sliceIndexAtPointer(angle, n) {
+    if (!n) return 0;
+    var arc = (Math.PI * 2) / n;
+    var ptr = (3 * Math.PI) / 2;
+    var rel = ((ptr - angle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+    return Math.floor(rel / arc) % n;
+  }
+  function drawWheelCanvas(prizes, angleRad) {
+    var cv = $('#wheelCanvas'); if (!cv || !cv.getContext) return;
+    var size = 640, cx = size / 2, cy = size / 2, rimR = 294, R = 266;
+    cv.width = size; cv.height = size;
+    var ctx = cv.getContext('2d');
+    ctx.clearRect(0, 0, size, size);
+
+    // Halo doré discret derrière la roue
+    var halo = ctx.createRadialGradient(cx, cy, R * 0.82, cx, cy, rimR + 22);
+    halo.addColorStop(0, 'rgba(233,195,106,0.35)'); halo.addColorStop(1, 'rgba(233,195,106,0)');
+    ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(cx, cy, rimR + 22, 0, Math.PI * 2); ctx.fill();
+
+    // Couronne dorée extérieure
+    var rimG = ctx.createLinearGradient(0, 0, size, size);
+    rimG.addColorStop(0, '#fff2c2'); rimG.addColorStop(0.5, '#d9a43d'); rimG.addColorStop(1, '#f8e2a3');
+    ctx.fillStyle = rimG; ctx.beginPath(); ctx.arc(cx, cy, rimR, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#3a0410'; ctx.beginPath(); ctx.arc(cx, cy, R + 8, 0, Math.PI * 2); ctx.fill();
+
+    // 16 ampoules lumineuses
+    for (var b = 0; b < 16; b++) {
+      var ba = (b * Math.PI * 2) / 16 + (W.spinning ? angleRad * 0.25 : 0);
+      var bx = cx + Math.cos(ba) * (rimR - 12), by = cy + Math.sin(ba) * (rimR - 12);
+      ctx.fillStyle = b % 2 === 0 ? '#fff9df' : '#ffd87a';
+      ctx.beginPath(); ctx.arc(bx, by, 6.5, 0, Math.PI * 2); ctx.fill();
+    }
+
+    var list = (prizes && prizes.length) ? prizes : [{ prize_fr: 'Hannibal Park', prize_ar: 'حنبعل بارك' }];
+    var n = list.length, arc = (Math.PI * 2) / n;
+    for (var i = 0; i < n; i++) {
+      var start = angleRad + i * arc, end = start + arc;
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, R, start, end); ctx.closePath();
+      ctx.fillStyle = WHEEL_COLORS[i % WHEEL_COLORS.length];
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(248,226,163,0.72)'; ctx.lineWidth = 2.5; ctx.stroke();
+
+      // Texte le long du rayon
+      var raw = loc(list[i], 'prize') || '';
+      var lbl = raw.length > 18 ? raw.slice(0, 17).trim() + '…' : raw;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(start + arc / 2);
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold ' + (n > 8 ? '18' : '21') + 'px "Plus Jakarta Sans", "Cairo", Arial, sans-serif';
+      ctx.fillText(lbl, R - 20, 0);
+      ctx.restore();
+    }
+
+    // Médaillon central doré
+    ctx.fillStyle = '#1b050b'; ctx.beginPath(); ctx.arc(cx, cy, 48, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = rimG; ctx.beginPath(); ctx.arc(cx, cy, 41, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#6e0f20'; ctx.font = 'bold 34px Georgia, serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('★', cx, cy + 2);
+
+    // Flèche / pointeur en haut (12h)
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 3;
+    ctx.beginPath();
+    ctx.moveTo(cx - 22, cy - rimR - 14);
+    ctx.lineTo(cx + 22, cy - rimR - 14);
+    ctx.lineTo(cx, cy - R + 18);
+    ctx.closePath();
+    ctx.fillStyle = '#fff2c2'; ctx.fill();
+    ctx.strokeStyle = '#9b1b30'; ctx.lineWidth = 4; ctx.stroke();
+    ctx.restore();
+  }
+  function wheelLogHtml() {
+    var counts = {};
+    W.log.forEach(function (it) {
+      var nm = (S.lang === 'ar' ? (it.ar || it.fr) : (it.fr || it.ar)) || it.id;
+      counts[nm] = (counts[nm] || 0) + 1;
+    });
+    var keys = Object.keys(counts);
+    return '<div class="wheel-log" id="wheelLog">' +
+      '<div class="wheel-log-head"><b>' + esc(t('wheelLogTitle')) + ' (' + W.log.length + ')</b>' +
+      (W.log.length ? '<button class="btn sm" type="button" data-act="wheelresetlog">' + esc(t('wheelLogReset')) + '</button>' : '') +
+      '</div>' +
+      (keys.length ? '<div class="wheel-log-chips">' + keys.map(function (k) {
+        return '<span class="wheel-log-chip">' + counts[k] + '× ' + esc(k) + '</span>';
+      }).join('') + '</div>' : '<p class="small muted" style="margin:6px 0 0">' + esc(t('wheelLogEmpty')) + '</p>') +
+      '</div>';
+  }
+  function viewWheel() {
+    var all = visiblePrizes();
+    var sorted = all.slice().sort(function (a, b) {
+      if (a._soldOut !== b._soldOut) return a._soldOut ? 1 : -1;
+      if (a._feat !== b._feat) return a._feat ? -1 : 1;
+      return 0;
+    });
+    var active = all.filter(function (p) { return !p._soldOut; });
+    var h = vtHtml('wheel', esc(t('tWheel'))) + '<p>' + esc(t('wheelSub')) + '</p>';
+
+    if (!C.SHEETS.wheel || !all.length) {
+      return h + '<div class="empty">' + esc(t('wheelEmpty')) + '</div>';
+    }
+
+    h += '<h3 class="mood-subhead">' + esc(t('wheelPrizesTitle')) + '</h3>' +
+      '<div class="prize-grid">' + sorted.map(function (p) {
+        var logoH = p._logo
+          ? '<img src="' + esc(p._logo) + '" alt="' + esc(loc(p, 'sponsor') || loc(p, 'prize')) + '" loading="lazy" data-fb="1">'
+          : '<span class="prize-ph" aria-hidden="true">🎁</span>';
+        var badges = (p._feat && !p._soldOut ? '<span class="badge b-feat">' + esc(t('wheelFeatured')) + '</span>' : '') +
+          (p._soldOut ? '<span class="badge b-sold">' + esc(t('wheelSoldOut')) + '</span>' : '');
+        return '<div class="prize-card' + (p._feat && !p._soldOut ? ' feat' : '') + (p._soldOut ? ' sold' : '') + '">' +
+          '<div class="prize-logo">' + logoH + '</div>' +
+          '<div class="prize-body">' +
+          (badges ? '<div class="prize-badges">' + badges + '</div>' : '') +
+          '<b>' + esc(loc(p, 'prize')) + '</b>' +
+          (loc(p, 'sponsor') ? '<div class="small muted">' + esc(t('wheelOfferedBy')) + ' ' + esc(loc(p, 'sponsor')) + '</div>' : '') +
+          (loc(p, 'description') ? '<p class="small">' + esc(loc(p, 'description')) + '</p>' : '') +
+          '</div></div>';
+      }).join('') + '</div>';
+
+    h += '<section id="wheelStage" class="wheel-stage' + (W.fs ? ' fs' : '') + '">' +
+      (W.fs ? '<button class="btn sm crimson wheel-fs-exit" type="button" data-act="wheelfs">✕ ' + esc(t('wheelExitFs')) + '</button>' : '') +
+      '<h3 class="wheel-stage-title">' + esc(t('wheelSectionTitle')) + '</h3>' +
+      '<div class="wheel-wrap"><canvas id="wheelCanvas" class="wheel-canvas" width="640" height="640"></canvas></div>';
+
+    if (!active.length) {
+      h += '<div class="wheel-lock-box"><p>' + esc(t('wheelEmpty')) + '</p></div>';
+    } else if (!W.unlocked) {
+      h += '<div class="wheel-lock-box">' +
+        '<p>' + esc(t('wheelLockNotice')) + '</p>' +
+        '<button class="btn gold" type="button" data-act="wheelunlock">' + esc(t('wheelUnlockBtn')) + '</button>' +
+        '</div>';
+    } else {
+      h += '<div class="wheel-controls">' +
+        '<button class="btn gold wheel-spin-btn" id="wheelSpinBtn" type="button" data-act="wheelspin"' + (W.spinning ? ' disabled' : '') + '>' + esc(t(W.spinning ? 'wheelSpinning' : 'wheelSpinBtn')) + '</button>' +
+        '<div class="wheel-toolbar">' +
+        '<button class="btn sm glass-light" type="button" data-act="wheelsound">' + (W.sound ? '🔊 ' + esc(t('wheelSoundOn')) : '🔇 ' + esc(t('wheelSoundOff'))) + '</button>' +
+        '<button class="btn sm glass-light" type="button" data-act="wheelfs">' + SVG_ICON.expand + ' ' + esc(t(W.fs ? 'wheelExitFs' : 'wheelFsBtn')) + '</button>' +
+        '<button class="btn sm glass-light" type="button" data-act="wheellock">' + esc(t('wheelLockBtn')) + '</button>' +
+        '</div></div>' +
+        (W.fs ? '' : wheelLogHtml());
+    }
+    h += '</section>';
+    return h;
+  }
+  function setWheelFs(on) {
+    W.fs = !!on;
+    document.body.classList.toggle('noscroll', W.fs);
+    render(false);
+  }
+  function spinWheel() {
+    if (!W.unlocked || W.spinning) return;
+    var active = activeWheelPrizes();
+    if (!active.length) return;
+    var pick = pickWeightedPrize(active);
+    if (!pick) return;
+    W.spinning = true;
+    var btn = $('#wheelSpinBtn');
+    if (btn) { btn.disabled = true; btn.textContent = t('wheelSpinning'); }
+
+    var n = active.length, arc = (Math.PI * 2) / n;
+    var ptr = (3 * Math.PI) / 2;
+    var frac = 0.22 + Math.random() * 0.56;
+    var desiredNorm = (((ptr - (pick.index + frac) * arc) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    var curNorm = ((W.angle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    var delta = ((desiredNorm - curNorm) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+    var turns = 6 + Math.floor(Math.random() * 3);
+    var startAngle = W.angle, targetAngle = startAngle + turns * Math.PI * 2 + delta;
+    var dur = 5000, t0 = performance.now ? performance.now() : Date.now();
+    var lastIdx = sliceIndexAtPointer(startAngle, n);
+
+    function frame(now) {
+      var elapsed = now - t0;
+      var p = Math.min(1, elapsed / dur);
+      var eased = 1 - Math.pow(1 - p, 4);
+      W.angle = startAngle + (targetAngle - startAngle) * eased;
+      drawWheelCanvas(active, W.angle);
+      var curIdx = sliceIndexAtPointer(W.angle, n);
+      if (curIdx !== lastIdx) { lastIdx = curIdx; playWheelTick(); }
+      if (p < 1) { requestAnimationFrame(frame); return; }
+      W.spinning = false;
+      W.angle = targetAngle;
+      W.log.push({ id: pick.prize._id, fr: pick.prize.prize_fr || '', ar: pick.prize.prize_ar || '', ts: Date.now() });
+      try { localStorage.setItem('hcm_wheel_log', JSON.stringify(W.log)); } catch (e) {}
+      track('wheel_spin', { prize_id: pick.prize._id });
+      var wl = $('#wheelLog'); if (wl) wl.outerHTML = wheelLogHtml();
+      var b2 = $('#wheelSpinBtn'); if (b2) { b2.disabled = false; b2.textContent = t('wheelSpinBtn'); }
+      openWheelWinner(pick.prize);
+    }
+    requestAnimationFrame(frame);
+  }
+  function openWheelPinModal() {
+    W.pinBuf = ''; W.pinErr = '';
+    var box = $('#modal');
+    var keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'back', '0', 'ok'];
+    box.innerHTML = '<div class="sheet pin-sheet" role="document"><button class="x" data-act="close" aria-label="' + t('close') + '">×</button>' +
+      '<h3>🔒 ' + esc(t('wheelPinTitle')) + '</h3>' +
+      '<p class="small" style="text-align:center;margin:0 0 12px">' + esc(t('wheelPinSub')) + '</p>' +
+      '<div id="wheelPinDots" class="pin-dots" dir="ltr">' +
+      '<span class="pin-dot"></span><span class="pin-dot"></span><span class="pin-dot"></span><span class="pin-dot"></span>' +
+      '</div>' +
+      '<div id="wheelPinErr" class="pin-err"></div>' +
+      '<div class="pin-pad" dir="ltr">' + keys.map(function (k) {
+        var lbl = k === 'back' ? '⌫' : (k === 'ok' ? '✓' : k);
+        return '<button class="pin-key' + (k === 'ok' ? ' ok' : '') + '" type="button" data-wkey="' + k + '">' + lbl + '</button>';
+      }).join('') + '</div></div>';
+    box.classList.remove('hidden'); document.body.classList.add('noscroll');
+    var c = $('.x', box); if (c) c.focus();
+  }
+  function updatePinDots() {
+    var d = $('#wheelPinDots'); if (!d) return;
+    d.innerHTML = [0, 1, 2, 3].map(function (i) {
+      return '<span class="pin-dot' + (i < W.pinBuf.length ? ' on' : '') + '"></span>';
+    }).join('');
+    var e = $('#wheelPinErr'); if (e) e.textContent = W.pinErr;
+  }
+  function handleWheelPinKey(k) {
+    if (k === 'back') { W.pinBuf = W.pinBuf.slice(0, -1); W.pinErr = ''; return updatePinDots(); }
+    if (k === 'ok') {
+      if (W.pinBuf.length === 4) {
+        if (checkWheelPin(W.pinBuf)) {
+          W.unlocked = true; W.pinBuf = ''; W.pinErr = '';
+          closeModal(); showToast(t('wheelUnlockedToast')); render(false);
+        } else {
+          W.pinBuf = ''; W.pinErr = t('wheelPinWrong'); updatePinDots();
+        }
+      }
+      return;
+    }
+    if (/^\d$/.test(k) && W.pinBuf.length < 4) {
+      W.pinBuf += k; W.pinErr = ''; updatePinDots();
+      if (W.pinBuf.length === 4) {
+        if (checkWheelPin(W.pinBuf)) {
+          W.unlocked = true; W.pinBuf = ''; W.pinErr = '';
+          closeModal(); showToast(t('wheelUnlockedToast')); render(false);
+        } else {
+          W.pinBuf = ''; W.pinErr = t('wheelPinWrong'); updatePinDots();
+        }
+      }
+    }
+  }
+  function openWheelWinner(prize) {
+    triggerSparkle(56);
+    playWheelWin();
+    var box = $('#modal');
+    var logoH = prize._logo
+      ? '<div class="win-logo"><img src="' + esc(prize._logo) + '" alt="' + esc(loc(prize, 'sponsor') || loc(prize, 'prize')) + '" data-fb="1"></div>'
+      : '<div class="win-logo"><span class="prize-ph" aria-hidden="true">🎁</span></div>';
+    box.innerHTML = '<div class="sheet win-sheet" role="document"><button class="x" data-act="close" aria-label="' + t('close') + '">×</button>' +
+      '<div class="win-kicker">' + esc(t('wheelWinTitle')) + '</div>' +
+      logoH +
+      '<p class="small muted" style="margin:6px 0 4px">' + esc(t('wheelWinSub')) + '</p>' +
+      '<h3 class="win-prize">' + esc(loc(prize, 'prize')) + '</h3>' +
+      (loc(prize, 'sponsor') ? '<div class="win-sponsor">' + esc(t('wheelOfferedBy')) + ' <b>' + esc(loc(prize, 'sponsor')) + '</b></div>' : '') +
+      '<div class="actions" style="margin-top:16px">' +
+      '<button class="btn gold" type="button" data-act="wheelagain">' + esc(t('wheelAgainBtn')) + '</button>' +
+      '<button class="btn sm" type="button" data-act="wheellock">' + esc(t('wheelLockBtn')) + '</button>' +
+      '</div></div>';
+    box.classList.remove('hidden'); document.body.classList.add('noscroll'); wireImages(box);
+    var c = $('.x', box); if (c) c.focus();
+  }
+
   /* ---------- carrousel partenaires & soutiens ---------- */
   // Les logos sont declares dans assets/partenaires/partners.json (aucun code a modifier)
   function partnerSrc(f) {
@@ -1559,6 +1918,8 @@
       if (bad.length) banner = '<div class="notice">' + t(bad.some(function (k) { return S.data[k]; }) ? 'dataStale' : 'dataError') + ' <button class="btn sm" data-act="retry">' + t('retry') + '</button>' +
         (location.protocol === 'file:' ? '<div class="small">Mode fichier local : le navigateur bloque Google Sheets. Publiez le site (GitHub Pages) ou lancez un serveur local pour tester.</div>' : '') + '</div>';
     }
+    // ne pas réinitialiser la roue pendant l'animation
+    if (r === 'wheel' && mode === false && W.spinning) return;
     // sur le plan, une actualisation ne doit pas réinitialiser le zoom ni la recherche en cours
     if (r === 'map' && mode === false && $('#mapview')) { var b = $('#banner'); if (b) b.innerHTML = banner; refreshMap(); chrome(); return; }
     if (r === 'home') html = viewHome();
@@ -1569,11 +1930,13 @@
     else if (r === 'info') html = viewInfo();
     else if (r === 'experiences') html = viewExperiences();
     else if (r === 'mood') html = viewMood();
+    else if (r === 'wheel') html = viewWheel();
     else if (r === 'feedback') html = viewFeedback();
     else html = viewHome();
     v.innerHTML = '<div id="banner">' + banner + '</div>' + html;
     wireImages(v);
     if (r === 'map') initMap();
+    if (r === 'wheel') drawWheelCanvas(activeWheelPrizes(), W.angle);
     chrome();
     if (mode === true) { document.documentElement.scrollTop = 0; document.body.scrollTop = 0; window.scrollTo(0, 0); }
   }
@@ -1697,7 +2060,7 @@
   }
 
   /* ---------- navigation ---------- */
-  var ROUTES = ['home', 'map', 'exhibitors', 'park', 'mood', 'program', 'info', 'food', 'experiences', 'feedback'];
+  var ROUTES = ['home', 'map', 'exhibitors', 'park', 'mood', 'wheel', 'program', 'info', 'food', 'experiences', 'feedback'];
   var firstRoute = true;
   function route() {
     var parts = location.hash.replace(/^#\/?/, '').split('/');
@@ -1705,7 +2068,7 @@
     if (r === 'park') { r = 'exhibitors'; S.loc = 'park'; }
     else if (r === 'exhibitors' && S.route !== 'exhibitors') S.loc = 'all';
     S.route = r; S.param = decodeURIComponent(parts[1] || '').replace(/[^\w-]/g, '').toUpperCase();
-    S.mapFs = false; document.body.classList.remove('noscroll');
+    S.mapFs = false; W.fs = false; document.body.classList.remove('noscroll');
     if (r === 'map') {
       if (S.param === 'FAVS') { S.sel = null; S.focusPending = false; S.mapCat = 'fav'; }
       else { S.sel = zoneById[S.param] ? S.param : null; S.focusPending = !!S.sel; S.mapCat = 'all'; }
@@ -1722,7 +2085,7 @@
   }
 
   document.addEventListener('click', function (e) {
-    var el = e.target.closest('[data-act],[data-stand],[data-day],[data-goday],[data-cat],[data-loc],[data-fav],[data-visit],[data-share],[data-copy],[data-cal],[data-fmt],[data-mapcat],[data-zone],[data-pick],[data-fbtab],[data-fbrate],[data-fbhl],#btnFr,#btnAr,#btnRefresh'); if (!el) return;
+    var el = e.target.closest('[data-act],[data-stand],[data-day],[data-goday],[data-cat],[data-loc],[data-fav],[data-visit],[data-share],[data-copy],[data-cal],[data-fmt],[data-mapcat],[data-zone],[data-pick],[data-fbtab],[data-fbrate],[data-fbhl],[data-wkey],#btnFr,#btnAr,#btnRefresh'); if (!el) return;
     if (el.id === 'btnFr') return setLang('fr');
     if (el.id === 'btnAr') return setLang('ar');
     if (el.id === 'btnRefresh') return void refresh(true);
@@ -1777,7 +2140,15 @@
     if (el.dataset.fbtab) { S.fb.tab = el.dataset.fbtab; return refreshFb(); }
     if (el.dataset.fbrate) { S.fb.rating = +el.dataset.fbrate; S.fb.err = ''; return refreshFb(); }
     if (el.dataset.fbhl) { S.fb.highlight = el.dataset.fbhl; S.fb.err = ''; return refreshFb(); }
+    if (el.dataset.wkey) return handleWheelPinKey(el.dataset.wkey);
     var a = el.dataset.act;
+    if (a === 'wheelunlock') return openWheelPinModal();
+    if (a === 'wheellock') { W.unlocked = false; W.fs = false; closeModal(); showToast(t('wheelLockedToast')); return render(false); }
+    if (a === 'wheelspin') return spinWheel();
+    if (a === 'wheelfs') return setWheelFs(!W.fs);
+    if (a === 'wheelsound') { W.sound = !W.sound; return render(false); }
+    if (a === 'wheelagain') { closeModal(); return spinWheel(); }
+    if (a === 'wheelresetlog') { W.log = []; try { localStorage.removeItem('hcm_wheel_log'); } catch (err) {} var wl0 = $('#wheelLog'); if (wl0) wl0.outerHTML = wheelLogHtml(); return; }
     if (a === 'retry') return void refresh(true);
     if (a === 'close') return closeModal();
     if (a === 'zin') return zoomBy(1.5);
@@ -1831,7 +2202,12 @@
     }
   });
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') { closeModal(); if (S.mapFs) setMapFullscreen(false); }
+    if (e.key === 'Escape') { closeModal(); if (S.mapFs) setMapFullscreen(false); if (W.fs) setWheelFs(false); }
+    if ($('#wheelPinDots')) {
+      if (/^\d$/.test(e.key)) { e.preventDefault(); handleWheelPinKey(e.key); }
+      else if (e.key === 'Backspace') { e.preventDefault(); handleWheelPinKey('back'); }
+      else if (e.key === 'Enter') { e.preventDefault(); handleWheelPinKey('ok'); }
+    }
     if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset && e.target.dataset.zone) { e.preventDefault(); selectZone(e.target.dataset.zone, false); }
   });
   $('#modal').addEventListener('click', function (e) { if (e.target.id === 'modal') closeModal(); });
@@ -1844,7 +2220,7 @@
   });
 
   /* ---------- démarrage ---------- */
-  window.__HCM__ = { S: S, parseCSV: parseCSV, refresh: refresh, render: render, zoneById: zoneById, selectZone: selectZone, submitFeedback: submitFeedback, toggleFav: toggleFav, toggleVisited: toggleVisited, renderPartners: renderPartners, isGameRow: isGameRow, isParkStore: isParkStore, homeResultsHtml: homeResultsHtml, openSurprise: openSurprise, openPhotoFrame: openPhotoFrame, buildIcs: buildIcs, viewMood: viewMood, moodSectionHtml: moodSectionHtml, nextFeaturedHtml: nextFeaturedHtml, parkUniverseHtml: parkUniverseHtml };
+  window.__HCM__ = { S: S, W: W, parseCSV: parseCSV, refresh: refresh, render: render, zoneById: zoneById, selectZone: selectZone, submitFeedback: submitFeedback, toggleFav: toggleFav, toggleVisited: toggleVisited, renderPartners: renderPartners, isGameRow: isGameRow, isParkStore: isParkStore, homeResultsHtml: homeResultsHtml, openSurprise: openSurprise, openPhotoFrame: openPhotoFrame, buildIcs: buildIcs, viewMood: viewMood, moodSectionHtml: moodSectionHtml, nextFeaturedHtml: nextFeaturedHtml, parkUniverseHtml: parkUniverseHtml, checkWheelPin: checkWheelPin, visiblePrizes: visiblePrizes, activeWheelPrizes: activeWheelPrizes, pickWeightedPrize: pickWeightedPrize };
   try {
     var src = new URLSearchParams(location.search || '').get('src');
     if (src) track('visit_source', { source_tag: src });
