@@ -2,7 +2,7 @@
    HANNIBAL CHRISTMAS MARKET – Service Worker (Offline + Cache)
    Stratégie : Network-First pour rester à jour, repli cache hors-ligne.
    ============================================================ */
-var CACHE = 'hcm-guide-v27';
+var CACHE = 'hcm-guide-v28';
 var CORE = [
   './',
   './index.html',

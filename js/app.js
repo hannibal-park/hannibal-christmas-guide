@@ -31,6 +31,18 @@
   var safeUrl = function (u) {            // n'accepte que les liens https
     try { var x = new URL(String(u || '').trim()); return x.protocol === 'https:' ? x.href : ''; } catch (e) { return ''; }
   };
+  var safeImgUrl = function (u) {         // convertit aussi les liens de partage Google Drive en image directe
+    var clean = safeUrl(u); if (!clean) return '';
+    try {
+      var x = new URL(clean);
+      if (x.hostname === 'drive.google.com') {
+        var m = /\/file\/d\/([A-Za-z0-9_-]+)/.exec(x.pathname);
+        var id = (m && m[1]) || x.searchParams.get('id') || '';
+        if (id && /^[A-Za-z0-9_-]+$/.test(id)) return 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w1000';
+      }
+    } catch (e) {}
+    return clean;
+  };
   var loc = function (r, b) {             // texte dans la langue choisie, avec repli sur l'autre langue
     return S.lang === 'ar' ? (r[b + '_ar'] || r[b + '_fr'] || '') : (r[b + '_fr'] || r[b + '_ar'] || '');
   };
@@ -296,7 +308,7 @@
     return '<div class="empty err">' + t('sectionError') + '<br><button class="btn" data-act="retry">' + t('retry') + '</button></div>';
   }
   function logoBox(x, big) {
-    var u = safeUrl(x.logo_url), name = loc(x, 'brand_name') || x.stand_id, ini = esc(name.trim().charAt(0).toUpperCase());
+    var u = safeImgUrl(x.logo_url), name = loc(x, 'brand_name') || x.stand_id, ini = esc(name.trim().charAt(0).toUpperCase());
     return '<div class="logo' + (big ? ' big' : '') + '">' +
       (u ? '<img src="' + esc(u) + '" alt="' + esc(name) + '" loading="lazy" data-fb="1">' : '<span class="ph">' + ini + '</span>') + '</div>';
   }
@@ -925,7 +937,7 @@
     if (!items.length) return '<div class="empty">' + t('noProgram') + '</div>';
     var headliners = [];
     var cards = items.map(function (a, idx) {
-      var tm = hhmm(a.start_time) + (hhmm(a.end_time) ? ' – ' + hhmm(a.end_time) : ''), img = safeUrl(a.image_url);
+      var tm = hhmm(a.start_time) + (hhmm(a.end_time) ? ' – ' + hhmm(a.end_time) : ''), img = safeImgUrl(a.image_url);
       var b = (a._feat ? '<span class="badge b-feat">' + esc(t('headlinerBadge')) + '</span>' : '') +
         (isGameRow(a) ? '<span class="badge b-game">' + esc(t('gameBadge')) + '</span>' : '') + badge(a._st);
       var top = (tm || b) ? '<div class="etop">' + (tm ? '<time>' + SVG_ICON.clock + ' ' + esc(tm) + '</time>' : '<span></span>') + '<div style="display:flex;gap:5px;flex-wrap:wrap">' + b + '</div></div>' : '';
@@ -1053,7 +1065,7 @@
     var items = visibleExperiences().sort(function (a, b) { return (a.date + (a.start_time || '')).localeCompare(b.date + (b.start_time || '')); });
     if (!items.length) return h + '<div class="empty">' + t('noExperiences') + '</div>';
     return h + items.map(function (a) {
-      var img = safeUrl(a.image_url), when = [a.date ? dayLabel(a.date) : '', hhmm(a.start_time) + (hhmm(a.end_time) ? ' – ' + hhmm(a.end_time) : '')].filter(Boolean).join(' · '), b = badge(a._st);
+      var img = safeImgUrl(a.image_url), when = [a.date ? dayLabel(a.date) : '', hhmm(a.start_time) + (hhmm(a.end_time) ? ' – ' + hhmm(a.end_time) : '')].filter(Boolean).join(' · '), b = badge(a._st);
       var top = (when || b) ? '<div class="etop">' + (when ? '<time>' + esc(when) + '</time>' : '<span></span>') + b + '</div>' : '';
       return '<div class="event' + (a._st === 'cancelled' ? ' cancelled' : '') + '">' + top +
         '<b>' + esc(loc(a, 'title')) + '</b>' + (a.location ? '<div class="small meta-row">' + SVG_ICON.pin + ' ' + esc(a.location) + '</div>' : '') +
@@ -1538,7 +1550,7 @@
   function prizeLogoSrc(u) {
     u = String(u || '').trim();
     if (!u) return '';
-    if (/^https:\/\//i.test(u)) return safeUrl(u);
+    if (/^https:\/\//i.test(u)) return safeImgUrl(u);
     return /^[\w\- .()]+\.(png|jpe?g|svg|webp|gif)$/i.test(u) ? 'assets/partenaires/' + encodeURIComponent(u) : '';
   }
   function visiblePrizes() {
@@ -2012,7 +2024,7 @@
   // Les logos sont declares dans assets/partenaires/partners.json (aucun code a modifier)
   function partnerSrc(f) {
     f = String(f || '').trim();
-    if (/^https:\/\//i.test(f)) return safeUrl(f);
+    if (/^https:\/\//i.test(f)) return safeImgUrl(f);
     return /^[\w\- .()]+\.(png|jpe?g|svg|webp|gif)$/i.test(f) ? 'assets/partenaires/' + encodeURIComponent(f) : '';
   }
   function partnersItems() {
@@ -2371,7 +2383,7 @@
   });
 
   /* ---------- démarrage ---------- */
-  window.__HCM__ = { S: S, W: W, parseCSV: parseCSV, refresh: refresh, render: render, zoneById: zoneById, selectZone: selectZone, submitFeedback: submitFeedback, toggleFav: toggleFav, toggleVisited: toggleVisited, renderPartners: renderPartners, isGameRow: isGameRow, isParkStore: isParkStore, homeResultsHtml: homeResultsHtml, openSurprise: openSurprise, openPhotoFrame: openPhotoFrame, buildIcs: buildIcs, viewMood: viewMood, moodSectionHtml: moodSectionHtml, nextFeaturedHtml: nextFeaturedHtml, parkUniverseHtml: parkUniverseHtml, checkWheelPin: checkWheelPin, visiblePrizes: visiblePrizes, activeWheelPrizes: activeWheelPrizes, pickWeightedPrize: pickWeightedPrize, setWheelFs: setWheelFs, openWheelWinner: openWheelWinner };
+  window.__HCM__ = { S: S, W: W, parseCSV: parseCSV, refresh: refresh, render: render, zoneById: zoneById, selectZone: selectZone, submitFeedback: submitFeedback, toggleFav: toggleFav, toggleVisited: toggleVisited, renderPartners: renderPartners, isGameRow: isGameRow, isParkStore: isParkStore, homeResultsHtml: homeResultsHtml, openSurprise: openSurprise, openPhotoFrame: openPhotoFrame, buildIcs: buildIcs, viewMood: viewMood, moodSectionHtml: moodSectionHtml, nextFeaturedHtml: nextFeaturedHtml, parkUniverseHtml: parkUniverseHtml, checkWheelPin: checkWheelPin, visiblePrizes: visiblePrizes, activeWheelPrizes: activeWheelPrizes, pickWeightedPrize: pickWeightedPrize, safeImgUrl: safeImgUrl, setWheelFs: setWheelFs, openWheelWinner: openWheelWinner };
   try {
     var src = new URLSearchParams(location.search || '').get('src');
     if (src) track('visit_source', { source_tag: src });
