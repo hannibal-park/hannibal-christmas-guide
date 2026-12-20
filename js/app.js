@@ -501,18 +501,11 @@
   }
 
   function storiesHtml() {
-    var tn = tunisNow(), liveNow = tn.date >= C.EVENT_DATES[0] && tn.date <= C.EVENT_DATES[C.EVENT_DATES.length - 1];
-    var parkN = visibleExhibitors().filter(function (x) { return x._park; }).length;
     var items = [
-      { href: '#/program', cls: liveNow ? 'live' : '', dot: liveNow, ico: 'bell', lbl: t('storyLive') },
-      { href: '#/map/SL-05', cls: '', dot: false, ico: 'camera', lbl: t('storyPhoto') },
       { act: 'photoframe', cls: '', dot: false, ico: 'sparkles', lbl: t('storyFrame') },
       { href: '#/wheel', cls: 'wheel', dot: false, ico: 'wheel', lbl: t('storyWheel') },
-      { href: '#/food', cls: '', dot: false, ico: 'food', lbl: t('storyFood') }
+      { href: '#/feedback', cls: '', dot: false, ico: 'star', lbl: t('storyFeedback') }
     ];
-    if (parkN) items.push({ href: '#/park', cls: 'park', dot: false, ico: 'park', lbl: t('storyPark') });
-    items.push({ act: 'surprise', cls: '', dot: false, ico: 'dice', lbl: t('storySurprise') });
-    items.push({ href: '#/feedback', cls: '', dot: false, ico: 'star', lbl: t('storyFeedback') });
     return '<div class="stories" aria-label="Stories">' + items.map(function (it) {
       var ring = '<span class="story-ring' + (it.cls ? ' ' + it.cls : '') + '">' +
         (it.dot ? '<span class="story-dot" aria-hidden="true"></span>' : '') +
@@ -1508,10 +1501,26 @@
   }
 
   /* ---------- Roue de la Chance (Google Sheet + code animateur) ---------- */
-  var W = { unlocked: false, spinning: false, angle: 0, sound: true, fs: false, pinBuf: '', pinErr: '', log: [] };
+  var W = { unlocked: false, spinning: false, angle: 0, sound: true, fs: false, pinBuf: '', pinErr: '', log: [], winIdx: -1, flash: 0, bulbPhase: 0 };
   try { var wl = JSON.parse(localStorage.getItem('hcm_wheel_log') || '[]'); if (Array.isArray(wl)) W.log = wl; } catch (e) {}
   var WHEEL_COLORS = ['#9b1b30', '#102544', '#166546', '#b07c15', '#6e0f20', '#1b3b6f'];
   var wheelCtxAudio = null;
+  var wheelImgCache = {};
+
+  function preloadWheelLogos(prizes) {
+    if (typeof Image === 'undefined' || !prizes || !prizes.length) return;
+    prizes.forEach(function (p) {
+      var u = p && p._logo;
+      if (!u || wheelImgCache[u]) return;
+      var im = new Image();
+      wheelImgCache[u] = im;
+      im.onload = function () {
+        if (S.route === 'wheel' && !W.spinning) drawWheelCanvas(activeWheelPrizes(), W.angle);
+      };
+      im.onerror = function () { wheelImgCache[u] = { complete: true, naturalWidth: 0 }; };
+      im.src = u;
+    });
+  }
 
   function pinDigest(p) {
     var s = 'hcm26:' + String(p || '').trim() + ':sousse';
@@ -1584,16 +1593,17 @@
       osc.connect(g); g.connect(ac.destination); osc.start(now); osc.stop(now + 0.025);
     } catch (e) {}
   }
-  function playWheelWin() {
+  function playWheelWin(isJackpot) {
     var ac = getWheelAudio(); if (!ac) return;
     try {
-      var notes = [523.25, 659.25, 783.99, 1046.5], now = ac.currentTime;
+      var notes = isJackpot ? [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98] : [523.25, 659.25, 783.99, 1046.5];
+      var now = ac.currentTime, dur = isJackpot ? 0.48 : 0.36, peak = isJackpot ? 0.2 : 0.16;
       notes.forEach(function (freq, i) {
         var osc = ac.createOscillator(), g = ac.createGain(), st = now + i * 0.11;
         osc.type = 'triangle'; osc.frequency.setValueAtTime(freq, st);
-        g.gain.setValueAtTime(0.001, st); g.gain.linearRampToValueAtTime(0.16, st + 0.02);
-        g.gain.exponentialRampToValueAtTime(0.001, st + 0.36);
-        osc.connect(g); g.connect(ac.destination); osc.start(st); osc.stop(st + 0.38);
+        g.gain.setValueAtTime(0.001, st); g.gain.linearRampToValueAtTime(peak, st + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.001, st + dur);
+        osc.connect(g); g.connect(ac.destination); osc.start(st); osc.stop(st + dur + 0.02);
       });
     } catch (e) {}
   }
@@ -1649,13 +1659,24 @@
     ctx.fillStyle = rimG; ctx.beginPath(); ctx.arc(cx, cy, rimR, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#3a0410'; ctx.beginPath(); ctx.arc(cx, cy, R + 8, 0, Math.PI * 2); ctx.fill();
 
-    // 16 ampoules lumineuses
+    // 16 ampoules lumineuses (chenillard fête foraine)
+    ctx.save();
     for (var b = 0; b < 16; b++) {
-      var ba = (b * Math.PI * 2) / 16 + (W.spinning ? angleRad * 0.25 : 0);
+      var ba = (b * Math.PI * 2) / 16;
       var bx = cx + Math.cos(ba) * (rimR - 12), by = cy + Math.sin(ba) * (rimR - 12);
-      ctx.fillStyle = b % 2 === 0 ? '#fff9df' : '#ffd87a';
-      ctx.beginPath(); ctx.arc(bx, by, 6.5, 0, Math.PI * 2); ctx.fill();
+      var lit = ((b + (W.bulbPhase || 0)) % 2 === 0);
+      if (lit) {
+        ctx.shadowColor = '#fff2c2'; ctx.shadowBlur = 10;
+        ctx.fillStyle = '#fffbe8';
+        ctx.beginPath(); ctx.arc(bx, by, 7.5, 0, Math.PI * 2); ctx.fill();
+      } else {
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = '#b57f1b';
+        ctx.beginPath(); ctx.arc(bx, by, 4.8, 0, Math.PI * 2); ctx.fill();
+      }
     }
+    ctx.shadowBlur = 0;
+    ctx.restore();
 
     var list = (prizes && prizes.length) ? prizes : [{ prize_fr: 'Hannibal Park', prize_ar: 'حنبعل بارك' }];
     var n = list.length, arc = (Math.PI * 2) / n;
@@ -1664,31 +1685,62 @@
       ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, R, start, end); ctx.closePath();
       ctx.fillStyle = WHEEL_COLORS[i % WHEEL_COLORS.length];
       ctx.fill();
-      ctx.strokeStyle = 'rgba(248,226,163,0.78)'; ctx.lineWidth = 2.5; ctx.stroke();
+      if (W.winIdx === i && W.flash > 0) {
+        ctx.fillStyle = 'rgba(255,242,194,' + (0.38 * W.flash).toFixed(2) + ')';
+        ctx.fill();
+        ctx.strokeStyle = '#fffbe8'; ctx.lineWidth = 4.5; ctx.stroke();
+      } else {
+        ctx.strokeStyle = 'rgba(248,226,163,0.78)'; ctx.lineWidth = 2.5; ctx.stroke();
+      }
 
       var raw = loc(list[i], 'prize') || '';
+      var lim = list[i]._logo ? wheelImgCache[list[i]._logo] : null;
+      var hasLogo = (n <= 7) && !!(lim && lim.complete && lim.naturalWidth);
       ctx.save();
       ctx.translate(cx, cy);
-      ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = 4; ctx.shadowOffsetY = 1;
-      ctx.fillStyle = '#ffffff';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
 
       if (n <= 7) {
-        // Texte horizontal tangentiel : la case gagnante en haut (12h) se lit droite !
-        var tr = R * 0.63;
-        var maxW = Math.min(220, 2 * tr * Math.sin(arc / 2) * 0.80);
-        var fs = n <= 4 ? 22 : (n <= 6 ? 19 : 17);
-        var lines;
         ctx.rotate(mid + Math.PI / 2);
-        while (fs > 13) {
+        var tr, maxW, fs, maxLines;
+        if (hasLogo) {
+          // Médaillon logo partenaire en haut de la part
+          var ly = -R * 0.77, lr = n <= 4 ? 30 : 23;
+          ctx.save();
+          ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 2;
+          ctx.fillStyle = '#fffaf2';
+          ctx.beginPath(); ctx.arc(0, ly, lr, 0, Math.PI * 2); ctx.fill();
+          ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+          ctx.strokeStyle = '#f8e2a3'; ctx.lineWidth = 2.5; ctx.stroke();
+          ctx.beginPath(); ctx.arc(0, ly, lr - 2, 0, Math.PI * 2); ctx.clip();
+          var box = lr * 1.55;
+          var iw = lim.naturalWidth || lim.width, ih = lim.naturalHeight || lim.height;
+          var sc = Math.min(box / Math.max(1, iw), box / Math.max(1, ih));
+          var dw = iw * sc, dh = ih * sc;
+          ctx.drawImage(lim, -dw / 2, ly - dh / 2, dw, dh);
+          ctx.restore();
+          tr = R * 0.48;
+          maxW = Math.min(180, 2 * tr * Math.sin(arc / 2) * 0.84);
+          fs = n <= 4 ? 19 : 16;
+          maxLines = n <= 4 ? 3 : 2;
+        } else {
+          tr = R * 0.63;
+          maxW = Math.min(220, 2 * tr * Math.sin(arc / 2) * 0.80);
+          fs = n <= 4 ? 22 : (n <= 6 ? 19 : 17);
+          maxLines = 3;
+        }
+        ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = 4; ctx.shadowOffsetY = 1;
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        var lines;
+        while (fs > (hasLogo ? 12 : 13)) {
           ctx.font = 'bold ' + fs + 'px "Plus Jakarta Sans", "Cairo", Arial, sans-serif';
-          lines = wrapWheelLines(ctx, raw, maxW, 3);
+          lines = wrapWheelLines(ctx, raw, maxW, maxLines);
           if (lines.every(function (ln) { return ln.indexOf('…') < 0; })) break;
           fs -= 1;
         }
         ctx.font = 'bold ' + fs + 'px "Plus Jakarta Sans", "Cairo", Arial, sans-serif';
-        lines = wrapWheelLines(ctx, raw, maxW, 3);
+        lines = wrapWheelLines(ctx, raw, maxW, maxLines);
         var lineH = fs * 1.22;
         var y0 = -tr - ((lines.length - 1) * lineH) / 2;
         for (var li = 0; li < lines.length; li++) {
@@ -1696,6 +1748,10 @@
         }
       } else {
         // Cases denses (8+) : texte radial centré entre l'étoile centrale et le bord
+        ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = 4; ctx.shadowOffsetY = 1;
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
         var rMin = centerR + 18, rMax = R - 18;
         var midR = (rMin + rMax) / 2;
         var rMaxW = rMax - rMin - 4;
@@ -1786,6 +1842,11 @@
 
     h += '<section id="wheelStage" class="wheel-stage' + (W.fs ? ' fs' : '') + '">' +
       (W.fs ? '<button class="btn sm crimson wheel-fs-exit" type="button" data-act="wheelfs">✕ ' + esc(t('wheelExitFs')) + '</button>' : '') +
+      '<div class="wheel-brand-bar">' +
+      '<span class="wb-logo"><img src="assets/logo-hannibal-park.png" alt="Hannibal Park" decoding="async"></span>' +
+      '<span class="wb-title">HANNIBAL CHRISTMAS MARKET</span>' +
+      '<span class="wb-pub"><img src="assets/partenaires/hannibal-pub-events.png" alt="Hannibal Pub &amp; Events" decoding="async"></span>' +
+      '</div>' +
       '<h3 class="wheel-stage-title">' + esc(t('wheelSectionTitle')) + '</h3>' +
       '<div class="wheel-wrap"><canvas id="wheelCanvas" class="wheel-canvas" width="640" height="640"></canvas></div>';
 
@@ -1821,7 +1882,7 @@
     if (!active.length) return;
     var pick = pickWeightedPrize(active);
     if (!pick) return;
-    W.spinning = true;
+    W.spinning = true; W.winIdx = -1; W.flash = 0;
     var btn = $('#wheelSpinBtn');
     if (btn) { btn.disabled = true; btn.textContent = t('wheelSpinning'); }
 
@@ -1836,23 +1897,40 @@
     var dur = 5000, t0 = performance.now ? performance.now() : Date.now();
     var lastIdx = sliceIndexAtPointer(startAngle, n);
 
+    function finishSpin() {
+      W.flash = 0; W.spinning = false;
+      W.log.push({ id: pick.prize._id, fr: pick.prize.prize_fr || '', ar: pick.prize.prize_ar || '', ts: Date.now() });
+      try { localStorage.setItem('hcm_wheel_log', JSON.stringify(W.log)); } catch (e) {}
+      track('wheel_spin', { prize_id: pick.prize._id, jackpot: !!pick.prize._feat });
+      var wl = $('#wheelLog'); if (wl) wl.outerHTML = wheelLogHtml();
+      var b2 = $('#wheelSpinBtn'); if (b2) { b2.disabled = false; b2.textContent = t('wheelSpinBtn'); }
+      drawWheelCanvas(active, W.angle);
+      openWheelWinner(pick.prize);
+    }
+    function startFlash() {
+      var ft0 = performance.now ? performance.now() : Date.now();
+      function flashFrame(fnNow) {
+        var fe = fnNow - ft0;
+        if (fe >= 650) { finishSpin(); return; }
+        W.flash = 0.5 + 0.5 * Math.sin((fe / 650) * Math.PI * 5);
+        W.bulbPhase = Math.floor(fe / 90);
+        drawWheelCanvas(active, W.angle);
+        requestAnimationFrame(flashFrame);
+      }
+      requestAnimationFrame(flashFrame);
+    }
     function frame(now) {
       var elapsed = now - t0;
       var p = Math.min(1, elapsed / dur);
       var eased = 1 - Math.pow(1 - p, 4);
       W.angle = startAngle + (targetAngle - startAngle) * eased;
+      W.bulbPhase = Math.floor(elapsed / 120);
       drawWheelCanvas(active, W.angle);
       var curIdx = sliceIndexAtPointer(W.angle, n);
       if (curIdx !== lastIdx) { lastIdx = curIdx; playWheelTick(); }
       if (p < 1) { requestAnimationFrame(frame); return; }
-      W.spinning = false;
-      W.angle = targetAngle;
-      W.log.push({ id: pick.prize._id, fr: pick.prize.prize_fr || '', ar: pick.prize.prize_ar || '', ts: Date.now() });
-      try { localStorage.setItem('hcm_wheel_log', JSON.stringify(W.log)); } catch (e) {}
-      track('wheel_spin', { prize_id: pick.prize._id });
-      var wl = $('#wheelLog'); if (wl) wl.outerHTML = wheelLogHtml();
-      var b2 = $('#wheelSpinBtn'); if (b2) { b2.disabled = false; b2.textContent = t('wheelSpinBtn'); }
-      openWheelWinner(pick.prize);
+      W.angle = targetAngle; W.winIdx = pick.index;
+      startFlash();
     }
     requestAnimationFrame(frame);
   }
@@ -1907,14 +1985,17 @@
     }
   }
   function openWheelWinner(prize) {
-    triggerSparkle(56);
-    playWheelWin();
+    var jp = !!(prize && prize._feat);
+    triggerSparkle(jp ? 72 : 52);
+    if (jp) setTimeout(function () { triggerSparkle(56); }, 420);
+    playWheelWin(jp);
+    if (jp) { try { if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate([80, 50, 80, 50, 180]); } catch (e) {} }
     var box = $('#modal');
     var logoH = prize._logo
       ? '<div class="win-logo"><img src="' + esc(prize._logo) + '" alt="' + esc(loc(prize, 'sponsor') || loc(prize, 'prize')) + '" data-fb="1"></div>'
       : '<div class="win-logo"><span class="prize-ph" aria-hidden="true">🎁</span></div>';
-    box.innerHTML = '<div class="sheet win-sheet" role="document"><button class="x" data-act="close" aria-label="' + t('close') + '">×</button>' +
-      '<div class="win-kicker">' + esc(t('wheelWinTitle')) + '</div>' +
+    box.innerHTML = '<div class="sheet win-sheet' + (jp ? ' jackpot' : '') + '" role="document"><button class="x" data-act="close" aria-label="' + t('close') + '">×</button>' +
+      '<div class="win-kicker' + (jp ? ' jackpot' : '') + '">' + esc(t(jp ? 'wheelJackpot' : 'wheelWinTitle')) + '</div>' +
       logoH +
       '<p class="small muted" style="margin:6px 0 4px">' + esc(t('wheelWinSub')) + '</p>' +
       '<h3 class="win-prize">' + esc(loc(prize, 'prize')) + '</h3>' +
@@ -2006,7 +2087,7 @@
     v.innerHTML = '<div id="banner">' + banner + '</div>' + html;
     wireImages(v);
     if (r === 'map') initMap();
-    if (r === 'wheel') drawWheelCanvas(activeWheelPrizes(), W.angle);
+    if (r === 'wheel') { var wp = activeWheelPrizes(); preloadWheelLogos(wp); drawWheelCanvas(wp, W.angle); }
     chrome();
     if (mode === true) { document.documentElement.scrollTop = 0; document.body.scrollTop = 0; window.scrollTo(0, 0); }
   }
@@ -2290,7 +2371,7 @@
   });
 
   /* ---------- démarrage ---------- */
-  window.__HCM__ = { S: S, W: W, parseCSV: parseCSV, refresh: refresh, render: render, zoneById: zoneById, selectZone: selectZone, submitFeedback: submitFeedback, toggleFav: toggleFav, toggleVisited: toggleVisited, renderPartners: renderPartners, isGameRow: isGameRow, isParkStore: isParkStore, homeResultsHtml: homeResultsHtml, openSurprise: openSurprise, openPhotoFrame: openPhotoFrame, buildIcs: buildIcs, viewMood: viewMood, moodSectionHtml: moodSectionHtml, nextFeaturedHtml: nextFeaturedHtml, parkUniverseHtml: parkUniverseHtml, checkWheelPin: checkWheelPin, visiblePrizes: visiblePrizes, activeWheelPrizes: activeWheelPrizes, pickWeightedPrize: pickWeightedPrize, setWheelFs: setWheelFs };
+  window.__HCM__ = { S: S, W: W, parseCSV: parseCSV, refresh: refresh, render: render, zoneById: zoneById, selectZone: selectZone, submitFeedback: submitFeedback, toggleFav: toggleFav, toggleVisited: toggleVisited, renderPartners: renderPartners, isGameRow: isGameRow, isParkStore: isParkStore, homeResultsHtml: homeResultsHtml, openSurprise: openSurprise, openPhotoFrame: openPhotoFrame, buildIcs: buildIcs, viewMood: viewMood, moodSectionHtml: moodSectionHtml, nextFeaturedHtml: nextFeaturedHtml, parkUniverseHtml: parkUniverseHtml, checkWheelPin: checkWheelPin, visiblePrizes: visiblePrizes, activeWheelPrizes: activeWheelPrizes, pickWeightedPrize: pickWeightedPrize, setWheelFs: setWheelFs, openWheelWinner: openWheelWinner };
   try {
     var src = new URLSearchParams(location.search || '').get('src');
     if (src) track('visit_source', { source_tag: src });
