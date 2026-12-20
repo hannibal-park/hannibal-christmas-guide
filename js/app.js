@@ -1504,13 +1504,13 @@
   }
   function closeModal() {
     var b = $('#modal'); b.classList.add('hidden'); b.innerHTML = '';
-    if (!S.mapFs) document.body.classList.remove('noscroll');
+    if (!S.mapFs && !W.fs) document.body.classList.remove('noscroll');
   }
 
   /* ---------- Roue de la Chance (Google Sheet + code animateur) ---------- */
   var W = { unlocked: false, spinning: false, angle: 0, sound: true, fs: false, pinBuf: '', pinErr: '', log: [] };
   try { var wl = JSON.parse(localStorage.getItem('hcm_wheel_log') || '[]'); if (Array.isArray(wl)) W.log = wl; } catch (e) {}
-  var WHEEL_COLORS = ['#9b1b30', '#102544', '#166546', '#c9942a', '#6e0f20', '#1b3b6f'];
+  var WHEEL_COLORS = ['#9b1b30', '#102544', '#166546', '#b07c15', '#6e0f20', '#1b3b6f'];
   var wheelCtxAudio = null;
 
   function pinDigest(p) {
@@ -1604,9 +1604,36 @@
     var rel = ((ptr - angle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
     return Math.floor(rel / arc) % n;
   }
+  function wrapWheelLines(ctx, text, maxW, maxLines) {
+    var words = String(text || '').trim().split(/\s+/).filter(Boolean);
+    if (!words.length) return [];
+    var lines = [], cur = '';
+    for (var i = 0; i < words.length; i++) {
+      var w = words[i], test = cur ? cur + ' ' + w : w;
+      if (!cur || ctx.measureText(test).width <= maxW) {
+        cur = test;
+      } else {
+        if (lines.length === maxLines - 1) {
+          cur = test;
+          while (cur.length > 1 && ctx.measureText(cur + '…').width > maxW) cur = cur.slice(0, -1).trim();
+          lines.push(cur + '…');
+          return lines;
+        }
+        lines.push(cur);
+        cur = w;
+      }
+    }
+    if (cur) lines.push(cur);
+    return lines.map(function (ln) {
+      if (ctx.measureText(ln).width <= maxW) return ln;
+      var s = ln;
+      while (s.length > 1 && ctx.measureText(s + '…').width > maxW) s = s.slice(0, -1).trim();
+      return s + '…';
+    });
+  }
   function drawWheelCanvas(prizes, angleRad) {
     var cv = $('#wheelCanvas'); if (!cv || !cv.getContext) return;
-    var size = 640, cx = size / 2, cy = size / 2, rimR = 294, R = 266;
+    var size = 640, cx = size / 2, cy = size / 2, rimR = 294, R = 266, centerR = 46;
     cv.width = size; cv.height = size;
     var ctx = cv.getContext('2d');
     ctx.clearRect(0, 0, size, size);
@@ -1633,23 +1660,61 @@
     var list = (prizes && prizes.length) ? prizes : [{ prize_fr: 'Hannibal Park', prize_ar: 'حنبعل بارك' }];
     var n = list.length, arc = (Math.PI * 2) / n;
     for (var i = 0; i < n; i++) {
-      var start = angleRad + i * arc, end = start + arc;
+      var start = angleRad + i * arc, end = start + arc, mid = start + arc / 2;
       ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, R, start, end); ctx.closePath();
       ctx.fillStyle = WHEEL_COLORS[i % WHEEL_COLORS.length];
       ctx.fill();
-      ctx.strokeStyle = 'rgba(248,226,163,0.72)'; ctx.lineWidth = 2.5; ctx.stroke();
+      ctx.strokeStyle = 'rgba(248,226,163,0.78)'; ctx.lineWidth = 2.5; ctx.stroke();
 
-      // Texte le long du rayon
       var raw = loc(list[i], 'prize') || '';
-      var lbl = raw.length > 18 ? raw.slice(0, 17).trim() + '…' : raw;
       ctx.save();
       ctx.translate(cx, cy);
-      ctx.rotate(start + arc / 2);
-      ctx.textAlign = 'right';
-      ctx.textBaseline = 'middle';
+      ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = 4; ctx.shadowOffsetY = 1;
       ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold ' + (n > 8 ? '18' : '21') + 'px "Plus Jakarta Sans", "Cairo", Arial, sans-serif';
-      ctx.fillText(lbl, R - 20, 0);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      if (n <= 7) {
+        // Texte horizontal tangentiel : la case gagnante en haut (12h) se lit droite !
+        var tr = R * 0.63;
+        var maxW = Math.min(220, 2 * tr * Math.sin(arc / 2) * 0.80);
+        var fs = n <= 4 ? 22 : (n <= 6 ? 19 : 17);
+        var lines;
+        ctx.rotate(mid + Math.PI / 2);
+        while (fs > 13) {
+          ctx.font = 'bold ' + fs + 'px "Plus Jakarta Sans", "Cairo", Arial, sans-serif';
+          lines = wrapWheelLines(ctx, raw, maxW, 3);
+          if (lines.every(function (ln) { return ln.indexOf('…') < 0; })) break;
+          fs -= 1;
+        }
+        ctx.font = 'bold ' + fs + 'px "Plus Jakarta Sans", "Cairo", Arial, sans-serif';
+        lines = wrapWheelLines(ctx, raw, maxW, 3);
+        var lineH = fs * 1.22;
+        var y0 = -tr - ((lines.length - 1) * lineH) / 2;
+        for (var li = 0; li < lines.length; li++) {
+          ctx.fillText(lines[li], 0, y0 + li * lineH);
+        }
+      } else {
+        // Cases denses (8+) : texte radial centré entre l'étoile centrale et le bord
+        var rMin = centerR + 18, rMax = R - 18;
+        var midR = (rMin + rMax) / 2;
+        var rMaxW = rMax - rMin - 4;
+        var rFs = 15, rLines;
+        ctx.rotate(mid);
+        while (rFs > 12) {
+          ctx.font = 'bold ' + rFs + 'px "Plus Jakarta Sans", "Cairo", Arial, sans-serif';
+          rLines = wrapWheelLines(ctx, raw, rMaxW, 2);
+          if (rLines.every(function (ln) { return ln.indexOf('…') < 0; })) break;
+          rFs -= 1;
+        }
+        ctx.font = 'bold ' + rFs + 'px "Plus Jakarta Sans", "Cairo", Arial, sans-serif';
+        rLines = wrapWheelLines(ctx, raw, rMaxW, 2);
+        var rLineH = rFs * 1.18;
+        var ry0 = -((rLines.length - 1) * rLineH) / 2;
+        for (var rli = 0; rli < rLines.length; rli++) {
+          ctx.fillText(rLines[rli], midR, ry0 + rli * rLineH);
+        }
+      }
       ctx.restore();
     }
 
@@ -1746,6 +1811,7 @@
   }
   function setWheelFs(on) {
     W.fs = !!on;
+    document.body.classList.toggle('wheel-fs', W.fs);
     document.body.classList.toggle('noscroll', W.fs);
     render(false);
   }
@@ -1877,16 +1943,20 @@
       return { src: src, name: name, url: safeUrl(p.url) };
     }).filter(Boolean);
   }
+  var lastPartnersSig = '';
   function renderPartners(list) {
     if (list) S.partners = list;
     var box = $('#partners'); if (!box) return;
     var items = partnersItems();
-    if (!items.length) { box.innerHTML = ''; box.classList.add('hidden'); return; }
-    var rep = Math.max(1, Math.ceil(8 / items.length)), set = [];
+    if (!items.length) { lastPartnersSig = ''; box.innerHTML = ''; box.classList.add('hidden'); return; }
+    var sig = S.lang + '|' + items.map(function (p) { return p.src + '|' + p.name + '|' + p.url; }).join(',');
+    if (sig === lastPartnersSig && box.innerHTML) return;
+    lastPartnersSig = sig;
+    var rep = items.length >= 6 ? 1 : Math.max(1, Math.ceil(8 / items.length)), set = [];
     for (var i = 0; i < rep; i++) set = set.concat(items);
     var one = function (hid) {
       return set.map(function (p) {
-        var img = '<img src="' + esc(p.src) + '" alt="' + (hid ? '' : esc(p.name)) + '" loading="lazy" draggable="false">';
+        var img = '<img src="' + esc(p.src) + '" alt="' + (hid ? '' : esc(p.name)) + '" decoding="async" draggable="false">';
         return p.url
           ? '<a class="pt" href="' + esc(p.url) + '" target="_blank" rel="noopener"' + (hid ? ' tabindex="-1"' : ' aria-label="' + esc(p.name) + '"') + '>' + img + '</a>'
           : '<span class="pt">' + img + '</span>';
@@ -2068,7 +2138,7 @@
     if (r === 'park') { r = 'exhibitors'; S.loc = 'park'; }
     else if (r === 'exhibitors' && S.route !== 'exhibitors') S.loc = 'all';
     S.route = r; S.param = decodeURIComponent(parts[1] || '').replace(/[^\w-]/g, '').toUpperCase();
-    S.mapFs = false; W.fs = false; document.body.classList.remove('noscroll');
+    S.mapFs = false; W.fs = false; document.body.classList.remove('noscroll'); document.body.classList.remove('wheel-fs');
     if (r === 'map') {
       if (S.param === 'FAVS') { S.sel = null; S.focusPending = false; S.mapCat = 'fav'; }
       else { S.sel = zoneById[S.param] ? S.param : null; S.focusPending = !!S.sel; S.mapCat = 'all'; }
@@ -2143,7 +2213,7 @@
     if (el.dataset.wkey) return handleWheelPinKey(el.dataset.wkey);
     var a = el.dataset.act;
     if (a === 'wheelunlock') return openWheelPinModal();
-    if (a === 'wheellock') { W.unlocked = false; W.fs = false; closeModal(); showToast(t('wheelLockedToast')); return render(false); }
+    if (a === 'wheellock') { W.unlocked = false; W.fs = false; document.body.classList.remove('wheel-fs'); closeModal(); showToast(t('wheelLockedToast')); return render(false); }
     if (a === 'wheelspin') return spinWheel();
     if (a === 'wheelfs') return setWheelFs(!W.fs);
     if (a === 'wheelsound') { W.sound = !W.sound; return render(false); }
@@ -2220,7 +2290,7 @@
   });
 
   /* ---------- démarrage ---------- */
-  window.__HCM__ = { S: S, W: W, parseCSV: parseCSV, refresh: refresh, render: render, zoneById: zoneById, selectZone: selectZone, submitFeedback: submitFeedback, toggleFav: toggleFav, toggleVisited: toggleVisited, renderPartners: renderPartners, isGameRow: isGameRow, isParkStore: isParkStore, homeResultsHtml: homeResultsHtml, openSurprise: openSurprise, openPhotoFrame: openPhotoFrame, buildIcs: buildIcs, viewMood: viewMood, moodSectionHtml: moodSectionHtml, nextFeaturedHtml: nextFeaturedHtml, parkUniverseHtml: parkUniverseHtml, checkWheelPin: checkWheelPin, visiblePrizes: visiblePrizes, activeWheelPrizes: activeWheelPrizes, pickWeightedPrize: pickWeightedPrize };
+  window.__HCM__ = { S: S, W: W, parseCSV: parseCSV, refresh: refresh, render: render, zoneById: zoneById, selectZone: selectZone, submitFeedback: submitFeedback, toggleFav: toggleFav, toggleVisited: toggleVisited, renderPartners: renderPartners, isGameRow: isGameRow, isParkStore: isParkStore, homeResultsHtml: homeResultsHtml, openSurprise: openSurprise, openPhotoFrame: openPhotoFrame, buildIcs: buildIcs, viewMood: viewMood, moodSectionHtml: moodSectionHtml, nextFeaturedHtml: nextFeaturedHtml, parkUniverseHtml: parkUniverseHtml, checkWheelPin: checkWheelPin, visiblePrizes: visiblePrizes, activeWheelPrizes: activeWheelPrizes, pickWeightedPrize: pickWeightedPrize, setWheelFs: setWheelFs };
   try {
     var src = new URLSearchParams(location.search || '').get('src');
     if (src) track('visit_source', { source_tag: src });
